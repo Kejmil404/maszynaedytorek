@@ -361,7 +361,7 @@ class editor_mode : public application_mode, private editor_track::observer, pri
 	void restore_kilometrage(EditorSnapshot &Snapshot);
 	bool m_history_busy{false}; // undo or redo under way
 	void handle_brush_mouse_hold(int Action, int Button);
-	void apply_rotation_for_new_node(scene::basic_node *node, int rotation_mode, float fixed_rotation_value);
+	void apply_variation_for_new_node(scene::basic_node *node, int rotation_mode, float fixed_rotation_value);
 	// members
 	state_backup m_statebackup; // helper, cached variables to be restored on mode exit
 	editormode_input m_input;
@@ -391,6 +391,7 @@ class editor_mode : public application_mode, private editor_track::observer, pri
 	bool m_dragging = false;
 	glm::dvec3 oldPos; // world position of the last brush placement
 	bool m_brush_has_last{false}; // false at the start of a brush stroke, so the first placement ignores spacing
+	std::vector<TAnimModel *> m_brush_stroke; // models put in by the stroke of the brush in progress
 	bool m_draw_cursor{false}; // the cursor drawn into the picture (View menu), on only while the editor is
 	bool mouseHold{false};
 	float kMaxPlacementDistance = 200.0f;
@@ -1213,17 +1214,14 @@ class editor_mode : public application_mode, private editor_track::observer, pri
 	void draw_area_fill_outline() const;
 	void add_area_fill_point();
 	void run_area_fill();
-	void undo_last_area_fill();
+	// models added together, by a fill or a stroke of the brush: one step of the history, as an array or a paste is
+	void record_added(std::vector<TAnimModel *> const &Models);
 	std::vector<glm::dvec3> m_fill_points; // outline vertices (world space) in click order
-	std::vector<TAnimModel *> m_fill_last; // instances created by the most recent fill, for "Undo last fill"
 	std::vector<std::string> m_fill_custom; // user-assembled package of node templates
 	int m_fill_custom_idx{-1};
 	model_set_ref m_fill_source; // manual = m_fill_custom, otherwise a user set or node bank group
 	float m_fill_density{200.0f}; // objects per hectare
 	float m_fill_min_spacing{2.0f}; // minimal distance between placed objects (m)
-	bool m_fill_random_rotation{true}; // random yaw; otherwise the Functions panel rotation settings apply
-	float m_fill_scale_min{1.0f};
-	float m_fill_scale_max{1.0f};
 	bool m_fill_models_as_ground{true}; // large model instances (terrain tiles) count as ground
 	std::string m_fill_status; // result of the last fill, shown in the panel
 

@@ -38,6 +38,16 @@ const char *scheme_to_string(editorSettings::movement_scheme scheme)
 	return scheme == editorSettings::movement_scheme::legacy ? "legacy" : "wsad";
 }
 
+// the axis of the last letter of a key, x when it's none of them
+std::size_t axis_of(char const Letter)
+{
+	if (Letter == 'y')
+		return 1;
+	if (Letter == 'z')
+		return 2;
+	return 0;
+}
+
 // numbers are stored locale-independent
 template <typename Type_> void parse(std::string const &Text, Type_ &Out)
 {
@@ -149,6 +159,20 @@ bool editorSettings::load()
 			parse(value, m_panel_transparency);
 		else if (key == "experimental")
 			parse(value, m_experimental);
+		else if (key == "vary_yaw_min")
+			parse(value, m_variation.yaw_min);
+		else if (key == "vary_yaw_max")
+			parse(value, m_variation.yaw_max);
+		else if (key == "vary_tilt")
+			parse(value, m_variation.tilt);
+		else if (key == "vary_scale")
+			m_variation.scale = (value == "1");
+		else if (key == "vary_uniform")
+			m_variation.uniform = (value == "1");
+		else if (key.starts_with("vary_scale_min") && key.size() == std::string_view{"vary_scale_min_x"}.size())
+			parse(value, m_variation.scale_min[axis_of(key.back())]);
+		else if (key.starts_with("vary_scale_max") && key.size() == std::string_view{"vary_scale_max_x"}.size())
+			parse(value, m_variation.scale_max[axis_of(key.back())]);
 		else if (key == "select_filter")
 			m_select_filter = (value == "1");
 		else if (key == "select_filter_off")
@@ -275,6 +299,16 @@ bool editorSettings::save()
 	stream << "panel_brightness " << m_panel_brightness << "\n";
 	stream << "panel_transparency " << m_panel_transparency << "\n";
 	stream << "experimental " << (m_experimental ? 1 : 0) << "\n";
+	stream << "vary_yaw_min " << m_variation.yaw_min << "\n";
+	stream << "vary_yaw_max " << m_variation.yaw_max << "\n";
+	stream << "vary_tilt " << m_variation.tilt << "\n";
+	stream << "vary_scale " << (m_variation.scale ? 1 : 0) << "\n";
+	stream << "vary_uniform " << (m_variation.uniform ? 1 : 0) << "\n";
+	for (std::size_t axis = 0; axis < 3; ++axis)
+	{
+		stream << "vary_scale_min_" << "xyz"[axis] << ' ' << m_variation.scale_min[axis] << "\n";
+		stream << "vary_scale_max_" << "xyz"[axis] << ' ' << m_variation.scale_max[axis] << "\n";
+	}
 	stream << "select_filter " << (m_select_filter ? 1 : 0) << "\n";
 	for (auto const &group : m_select_filter_off)
 		stream << "select_filter_off " << encoded(group) << "\n";

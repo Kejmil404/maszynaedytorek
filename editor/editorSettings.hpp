@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <set>
@@ -7,6 +8,19 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+// how the models put in by the insert, the brush, the area fill and the vegetation of the geoportal vary: their turn, when it's
+// random, and their size, when that is
+struct placement_variation
+{
+	float yaw_min{0.0f};
+	float yaw_max{360.0f};
+	float tilt{0.0f}; // degrees either way about x and about z
+	bool scale{false};
+	bool uniform{true}; // one factor for the three axes, of the range of x
+	std::array<float, 3> scale_min{1.0f, 1.0f, 1.0f};
+	std::array<float, 3> scale_max{1.0f, 1.0f, 1.0f};
+};
 
 class editorSettings
 {
@@ -87,6 +101,8 @@ public:
 	// the scenery saved by itself every so many minutes while it has changes not saved; off unless turned on
 	// the filter of the selection in the surroundings: on, the groups of the node bank whose models are left out, and whether the
 	// models outside of the node bank and the nodes other than models get selected
+	placement_variation &variation() { return m_variation; }
+	placement_variation const &variation() const { return m_variation; }
 	bool select_filter() const { return m_select_filter; }
 	void select_filter(bool const Filter) { m_select_filter = Filter; }
 	std::set<std::string> &select_filter_off() { return m_select_filter_off; }
@@ -159,6 +175,7 @@ private:
 	float m_panel_brightness{0.0f};
 	float m_panel_transparency{0.0f};
 	bool m_experimental{false};
+	placement_variation m_variation;
 	bool m_select_filter{false};
 	std::set<std::string> m_select_filter_off;
 	bool m_select_filter_unbanked{true};

@@ -121,6 +121,11 @@ public:
     // whether the cursor was over something drawn when Mouse_Position() was read; a renderer which doesn't read it says no,
     // so a caller never takes a stale or empty position for a hit
     virtual auto Mouse_Hit() const -> bool { return false; }
+    // the next reading of the position under the cursor is made at once rather than a few frames later, for a click: what it
+    // places goes where the cursor is, not where it was. a renderer which reads it at once anyway has nothing to do
+    virtual void Mouse_Position_Now() {
+        // nothing read late, nothing to hurry
+    }
     // editor helpers: matrices/position of the most recent color pass camera.
     // the view matrix is camera-relative (rotation only, camera at origin), matching the
     // camera-relative rendering used by the engine; build object matrices relative to Camera_Position().

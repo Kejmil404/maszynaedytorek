@@ -5923,9 +5923,34 @@ void opengl33_renderer::Forget_Node(scene::basic_node const *Node)
 	std::ranges::replace_if(m_picksceneryitems, [Node](scene::basic_node const *Item) { return Item == Node; }, nullptr);
 }
 
+float opengl33_renderer::Read_Depth_Now(glm::ivec2 const &Position)
+{
+	// as the reading through the buffer below does it, but waited for
+	float depth{std::numeric_limits<float>::max()};
+	if (!Global.iMultisampling)
+	{
+		glReadPixels(Position.x, Position.y, 1, 1, GL_DEPTH_COMPONENT, GL_FLOAT, &depth);
+		return depth;
+	}
+	if (Global.gfx_skippipeline)
+		gl::framebuffer::blit(nullptr, m_depth_pointer_fb.get(), Position.x, Position.y, 1, 1, GL_DEPTH_BUFFER_BIT, 0);
+	else
+		gl::framebuffer::blit(m_viewports.front()->msaa_fb.get(), m_depth_pointer_fb.get(), Position.x, Position.y, 1, 1, GL_DEPTH_BUFFER_BIT, 0);
+	m_depth_pointer_fb->bind();
+	glReadPixels(0, 0, 1, 1, GL_DEPTH_COMPONENT, GL_FLOAT, &depth);
+	if (Global.gfx_skippipeline)
+		m_depth_pointer_fb->unbind();
+	else
+		m_viewports.front()->msaa_fb->bind();
+	return depth;
+}
+
 glm::dvec3 opengl33_renderer::Update_Mouse_Position()
 {
-	if (!m_depth_pointer_pbo->is_busy())
+	auto const camera{m_colorpass.pass_camera.position()};
+	// a click wants the point under the cursor now; the reading through the buffer is used where it can't be made at once
+	bool const now{std::exchange(m_mousenow, false) && !Global.gfx_usegles};
+	if (now || !m_depth_pointer_pbo->is_busy())
 	{
 		// determine point to examine
         glm::vec2 mousepos = Global.cursor_pos;
@@ -5934,12 +5959,29 @@ glm::dvec3 opengl33_renderer::Update_Mouse_Position()
         glm::ivec2 bufferpos;
         bufferpos = glm::ivec2(mousepos * glm::vec2(Global.gfx_framebuffer_width, Global.gfx_framebuffer_height) / glm::vec2(Global.window_size));
 		bufferpos = glm::clamp(bufferpos, glm::ivec2(0, 0), glm::ivec2(Global.gfx_framebuffer_width - 1, Global.gfx_framebuffer_height - 1));
+		mouse_reading current;
+		current.position = bufferpos;
+		current.view = glm::mat4(glm::mat3(m_colorpass.pass_camera.modelview()));
+		current.projection = m_colorpass.pass_camera.projection();
+		current.camera = camera;
 
 		float pointdepth = std::numeric_limits<float>::max();
+		// the depth read now belongs to the place and the camera it was asked for
+		auto asked{m_mouseasked};
 
-		if (!Global.gfx_usegles)
+		if (now)
 		{
-			m_depth_pointer_pbo->read_data(1, 1, &pointdepth, 4);
+			// a reading still on its way was asked for before this one, and would put the point back where the cursor was
+			float older{0.0f};
+			m_depth_pointer_pbo->read_data(1, 1, &older, 4);
+			m_mousestale = m_depth_pointer_pbo->is_busy();
+			pointdepth = Read_Depth_Now(bufferpos);
+			asked = current;
+		}
+		else if (!Global.gfx_usegles)
+		{
+			if (m_depth_pointer_pbo->read_data(1, 1, &pointdepth, 4) && std::exchange(m_mousestale, false))
+				pointdepth = std::numeric_limits<float>::max();
 
 			if (!Global.iMultisampling)
 			{
@@ -5961,9 +6003,11 @@ glm::dvec3 opengl33_renderer::Update_Mouse_Position()
 				m_depth_pointer_pbo->request_read(0, 0, 1, 1, 4, GL_DEPTH_COMPONENT, GL_FLOAT);
 				m_viewports.front()->msaa_fb->bind();
 			}
+			m_mouseasked = current;
 		}
 		else
 		{
+			m_mouseasked = current;
 			unsigned int data[4];
 			if (m_depth_pointer_pbo->read_data(1, 1, data, 16))
 				pointdepth = (double)data[0] / 65535.0;
@@ -6001,17 +6045,19 @@ glm::dvec3 opengl33_renderer::Update_Mouse_Position()
 		if (pointdepth != std::numeric_limits<float>::max())
 		{
 			m_mousehit = (GLAD_GL_ARB_clip_control || GLAD_GL_EXT_clip_control) ? pointdepth > 0.0f : pointdepth < 1.0f;
+			glm::vec4 const viewport{0, 0, Global.gfx_framebuffer_width, Global.gfx_framebuffer_height};
 			if (GLAD_GL_ARB_clip_control || GLAD_GL_EXT_clip_control) {
 				if (pointdepth > 0.0f)
-					m_worldmousecoordinates = glm::unProjectZO(glm::vec3(bufferpos, pointdepth), glm::mat4(glm::mat3(m_colorpass.pass_camera.modelview())), m_colorpass.pass_camera.projection(),
-					                                           glm::vec4(0, 0, Global.gfx_framebuffer_width, Global.gfx_framebuffer_height));
+					m_mouseworld = asked.camera + glm::dvec3{glm::unProjectZO(glm::vec3(asked.position, pointdepth), asked.view, asked.projection, viewport)};
 			} else if (pointdepth < 1.0f)
-				m_worldmousecoordinates = glm::unProjectNO(glm::vec3(bufferpos, pointdepth), glm::mat4(glm::mat3(m_colorpass.pass_camera.modelview())), m_colorpass.pass_camera.projection(),
-				                                           glm::vec4(0, 0, Global.gfx_framebuffer_width, Global.gfx_framebuffer_height));
+				m_mouseworld = asked.camera + glm::dvec3{glm::unProjectNO(glm::vec3(asked.position, pointdepth), asked.view, asked.projection, viewport)};
 		}
 	}
+	// the point stays where it was found while the camera moves; with nothing under the cursor the last offset is kept
+	if (m_mousehit)
+		m_worldmousecoordinates = glm::vec3{m_mouseworld - camera};
 
-	return m_colorpass.pass_camera.position() + glm::dvec3{m_worldmousecoordinates};
+	return camera + glm::dvec3{m_worldmousecoordinates};
 }
 
 void opengl33_renderer::Update(double const Deltatime)

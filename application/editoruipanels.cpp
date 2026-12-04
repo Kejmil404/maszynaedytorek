@@ -1852,6 +1852,39 @@ void functions_panel::render_controls()
 		// ImGui::Checkbox(STR_C("Get rotation from last object"), &rot_from_last);
 		ImGui::SliderFloat(STR_C("Rotation value"), &rot_value, 0.0f, 360.0f, STR_C("%.1f deg"));
 	}
+	render_variation();
+}
+
+void functions_panel::render_variation() const
+{
+	// the turn of the models put in, when it's random, and their size: kept in the settings of the editor
+	auto &vary{EditorSettings.variation()};
+	bool save{false};
+	if (rot_mode == RANDOM)
+	{
+		ImGui::DragFloatRange2(STR_C("Turn (deg)##vary"), &vary.yaw_min, &vary.yaw_max, 1.0f, 0.0f, 360.0f, "%.0f", "%.0f");
+		save |= ImGui::IsItemDeactivatedAfterEdit();
+		if (ImGui::IsItemHovered())
+			ImGui::SetTooltip("%s", STR_C("The turn about the vertical axis is drawn from this range"));
+		ImGui::DragFloat(STR_C("Tilt (deg)##vary"), &vary.tilt, 0.1f, 0.0f, 30.0f, "%.1f");
+		save |= ImGui::IsItemDeactivatedAfterEdit();
+		if (ImGui::IsItemHovered())
+			ImGui::SetTooltip("%s", STR_C("Each model leans by up to this much either way, about x and about z; 0 keeps them upright"));
+	}
+	save |= ImGui::Checkbox(STR_C("Random size##vary"), &vary.scale);
+	if (vary.scale)
+	{
+		save |= ImGui::Checkbox(STR_C("The same on every axis##vary"), &vary.uniform);
+		std::array<char const *, 3> const labels{STR_C("Scale x##vary"), STR_C("Scale y (height)##vary"), STR_C("Scale z##vary")};
+		auto const axes{vary.uniform ? std::size_t{1} : std::size_t{3}};
+		for (std::size_t axis = 0; axis < axes; ++axis)
+		{
+			ImGui::DragFloatRange2(vary.uniform ? STR_C("Scale##vary") : labels[axis], &vary.scale_min[axis], &vary.scale_max[axis], 0.01f, 0.05f, 10.0f, "min %.2f", "max %.2f");
+			save |= ImGui::IsItemDeactivatedAfterEdit();
+		}
+	}
+	if (save)
+		EditorSettings.save();
 }
 
 namespace

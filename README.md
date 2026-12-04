@@ -55,6 +55,10 @@ Sceneria zapisana tym edytorem wczytuje się w oryginalnym buildzie: zmiany są 
 - Pędzel i wypełnianie: „Dodaj ze scenerii” dodaje do listy lub zestawu modele zaznaczone na scenerii.
 - Malowanie terenu: pipeta materiału (przycisk albo Alt+LPM).
 - Zaznaczanie w otoczeniu: filtr po kategoriach banku obiektów (opcje narzędzia), dla kliknięcia i prostokąta.
+- Wypełnianie obszaru i jedno maźnięcie pędzla to jeden krok Ctrl+Z; obrys wypełnienia zostaje do ponownej próby.
+- Losowość przy wstawianiu, pędzlu i wypełnianiu: zakres obrotu, pochylenie X/Z i losowa skala (jednakowa albo osobno dla osi), zapamiętywane w ustawieniach edytora.
+- Podkład satelitarny przy kryciu 0 jest wyłączony: nic nie pobiera ani nie trzyma w pamięci.
+- Poprawka pozycji kursora (głównie Windows): odczyt głębokości przeliczany z pozycją kursora i kamerą z chwili zlecenia, a przy kliknięciu odczyt od razu; modele trafiają w miejsce kliknięcia.
 
 
 ## Table of Contents

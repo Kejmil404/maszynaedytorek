@@ -325,6 +325,8 @@ class functions_panel : public ui_panel
 	void render() override;
 	// rotation settings widgets, also drawn inside the node bank window
 	void render_controls();
+	// how the models put in vary: the range of their turn and their size
+	void render_variation() const;
 
   private:
 	// methods

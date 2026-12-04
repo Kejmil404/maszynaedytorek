@@ -731,14 +731,39 @@ bool editor_mode::init()
     return m_input.init();
 }
 
-void editor_mode::apply_rotation_for_new_node(scene::basic_node *node, int rotation_mode, float fixed_rotation_value)
+namespace
+{
+// a number of the range, whichever way round its ends are given
+float random_between(float const Low, float const High)
+{
+    return static_cast<float>(LocalRandom(std::min(Low, High), std::max(Low, High)));
+}
+
+// the size of a model put in, of the ranges of the variation; one factor of the range of x for the three axes, where it's uniform
+glm::vec3 random_scale(placement_variation const &Vary)
+{
+    auto const factor = [&Vary](std::size_t const Axis) { return std::max(0.01f, random_between(Vary.scale_min[Axis], Vary.scale_max[Axis])); };
+    if (Vary.uniform)
+        return glm::vec3{factor(0)};
+    return glm::vec3{factor(0), factor(1), factor(2)};
+}
+} // namespace
+
+void editor_mode::apply_variation_for_new_node(scene::basic_node *node, int rotation_mode, float fixed_rotation_value)
 {
     if (!node)
         return;
 
+    auto const &vary{EditorSettings.variation()};
     if (rotation_mode == functions_panel::RANDOM)
     {
-        const vec3 rotation{0.0f, LocalRandom(0.0, 360.0), 0.0f};
+        // a turn of the range about the vertical axis, and a tilt either way about the other two
+        auto const tilt{std::clamp(vary.tilt, 0.0f, 90.0f)};
+        auto const tilted = [tilt]() { return tilt > 0.0f ? random_between(-tilt, tilt) : 0.0f; };
+        auto const tiltx{tilted()};
+        auto const yaw{random_between(vary.yaw_min, vary.yaw_max)};
+        auto const tiltz{tilted()};
+        const vec3 rotation{tiltx, yaw, tiltz};
         m_editor.rotate(node, rotation, 1);
     }
     else if (rotation_mode == functions_panel::FIXED)
@@ -746,6 +771,8 @@ void editor_mode::apply_rotation_for_new_node(scene::basic_node *node, int rotat
         const vec3 rotation{0.0f, fixed_rotation_value, 0.0f};
         m_editor.rotate(node, rotation, 0);
     }
+    if (auto *model{dynamic_cast<TAnimModel *>(node)}; model != nullptr && vary.scale)
+        model->Scale(random_scale(vary));
 }
 
 void editor_mode::start_focus(scene::basic_node *node, double duration)
@@ -855,11 +882,10 @@ void editor_mode::handle_brush_mouse_hold(int Action, int Button)
             if (!cloned)
                 return;
 
-            apply_rotation_for_new_node(cloned, rotation_mode, fixed_rotation_value);
+            apply_variation_for_new_node(cloned, rotation_mode, fixed_rotation_value);
 
-            std::string as_text;
-            cloned->export_as_text(as_text);
-            push_snapshot(cloned, EditorSnapshot::Action::Add, as_text);
+            // the models of a stroke are one step of the history, recorded when the button goes up
+            m_brush_stroke.push_back(cloned);
 
             m_node = cloned;
             ui()->set_node(m_node);
@@ -985,9 +1011,8 @@ void editor_mode::nullify_history_pointers(scene::basic_node *node)
         s.infra.erase(std::remove_if(s.infra.begin(), s.infra.end(), followed), s.infra.end());
     }
 
-    // deleted nodes also drop out of the "undo last fill" set
-    m_fill_last.erase(std::remove(m_fill_last.begin(), m_fill_last.end(), node), m_fill_last.end());
-    // and out of the selection and their group
+    // deleted nodes drop out of the stroke of the brush in progress, the selection and their group
+    std::erase(m_brush_stroke, node);
     m_selection.erase(std::remove(m_selection.begin(), m_selection.end(), node), m_selection.end());
     scene::Groups.remove(node);
 
@@ -1041,6 +1066,12 @@ void editor_mode::restore_terrain(EditorSnapshot &Snapshot)
 void editor_mode::undo_last()
 {
     first_step_done(first_step::undo);
+    // a stroke of the brush still going on is a step of its own by now
+    if (false == m_brush_stroke.empty())
+    {
+        record_added(m_brush_stroke);
+        m_brush_stroke.clear();
+    }
     // the warning by the cursor told of the step taken back now: "Ctrl+Z takes it back" is done
     ui()->drop_refusal();
     // a change of the terrain made a moment ago is a step of its own before it's taken back
@@ -1542,6 +1573,12 @@ bool editor_mode::update()
         m_input.mouse.button(GLFW_MOUSE_BUTTON_LEFT, GLFW_RELEASE);
     }
     terrain_history_step();
+    // a stroke of the brush has ended: what it put in is taken back with one Ctrl+Z
+    if (false == mouseHold && false == m_brush_stroke.empty())
+    {
+        record_added(m_brush_stroke);
+        m_brush_stroke.clear();
+    }
     steps.step("simulation");
 
     // fixed step render time routines (50 Hz)
@@ -2778,6 +2815,8 @@ void editor_mode::render_orthophoto_ui()
         if (config.in_scene && ImGui::IsItemHovered())
             ImGui::SetTooltip(STR_C("In the scene the opacity is part of the textures: the tiles are read again from the cache\n"
                               "shortly after the slider stops, which takes a moment."));
+        else if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s", STR_C("At 0 the imagery is off: nothing of it is downloaded nor kept in memory until the opacity goes up"));
 
         // newest imagery, or the newest imagery taken up to the end of the selected year
         int const thisyear = static_cast<int>(std::chrono::year_month_day{std::chrono::floor<std::chrono::days>(std::chrono::system_clock::now())}.year());
@@ -3680,7 +3719,7 @@ void editor_mode::place_include(std::string const &File, int const RotationMode,
     glm::dvec3 const location = placement_on_ground(Camera.Pos + clamp_mouse_offset_to_max(GfxRenderer->Mouse_Position()));
     std::optional<float> yaw;
     if (RotationMode == functions_panel::RANDOM)
-        yaw = static_cast<float>(LocalRandom(0.0, 360.0));
+        yaw = random_between(EditorSettings.variation().yaw_min, EditorSettings.variation().yaw_max);
     else if (RotationMode == functions_panel::FIXED)
         yaw = FixedRotation;
 
@@ -4158,6 +4197,8 @@ void editor_mode::render_base_layers()
             ImGui::SetNextItemWidth(160.0f);
             ImGui::SliderFloat(STR_C("Opacity"), &entry.opacity, 0.0f, 1.0f, "%.2f");
             save |= ImGui::IsItemDeactivatedAfterEdit();
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s", STR_C("At 0 the imagery is off: nothing of it is downloaded nor kept in memory until the opacity goes up"));
             if (false == entry.terms.empty())
             {
                 ImGui::TextUnformatted(STR_C("Terms of the service:"));
@@ -4733,26 +4774,6 @@ void editor_mode::add_area_fill_point()
     m_fill_points.push_back(placement_on_ground(world));
 }
 
-void editor_mode::undo_last_area_fill()
-{
-    // nullify_history_pointers() removes deleted nodes from m_fill_last, so work on a copy
-    auto const created = std::move(m_fill_last);
-    m_fill_last.clear();
-
-    for (TAnimModel *model : created)
-    {
-        if (model == nullptr)
-            continue;
-        if (m_node == model)
-        {
-            m_node = nullptr;
-            ui()->set_node(nullptr);
-        }
-        erase_model(model);
-    }
-    m_fill_status = format(STR_C("Removed %zu objects of the last fill"), created.size());
-}
-
 void editor_mode::run_area_fill()
 {
     // limits keeping a single click from freezing the editor for too long
@@ -4842,10 +4863,8 @@ void editor_mode::run_area_fill()
     triangle_grid const ground(std::move(triangles), bmin, bmax);
     auto const terrains = active_terrains();
 
-    auto const rotation_mode = m_fill_random_rotation ? functions_panel::RANDOM : ui()->rot_mode();
+    auto const rotation_mode = ui()->rot_mode();
     auto const fixed_rotation_value = ui()->rot_val();
-    float const scalemin = std::max(0.01f, std::min(m_fill_scale_min, m_fill_scale_max));
-    float const scalemax = std::max(0.01f, std::max(m_fill_scale_min, m_fill_scale_max));
 
     std::vector<TAnimModel *> created;
     created.reserve(points.size());
@@ -4891,16 +4910,14 @@ void editor_mode::run_area_fill()
         TAnimModel *cloned = simulation::State.create_model(src, std::string{}, location);
         if (!cloned)
             continue;
-        apply_rotation_for_new_node(cloned, rotation_mode, fixed_rotation_value);
-        if (scalemin != 1.0f || scalemax != 1.0f)
-            cloned->Scale(static_cast<float>(LocalRandom(scalemin, scalemax)));
+        apply_variation_for_new_node(cloned, rotation_mode, fixed_rotation_value);
         created.push_back(cloned);
     }
 
-    // a new fill replaces the "last fill" undo set; the previous objects stay in the scene
-    m_fill_last = std::move(created);
+    // the whole fill is one step of the history: Ctrl+Z takes all of it back, the outline stays for another try
+    record_added(created);
 
-    m_fill_status = format(STR_C("Placed %zu of %zu objects"), m_fill_last.size(), static_cast<std::size_t>(target));
+    m_fill_status = format(STR_C("Placed %zu of %zu objects"), created.size(), static_cast<std::size_t>(target));
     if (points.size() < target)
         m_fill_status += STR_C(" (limited by min. spacing)");
     if (unsupported > 0)
@@ -4989,11 +5006,7 @@ void editor_mode::render_area_fill()
         ImGui::SetNextItemWidth(120.0f);
         ImGui::InputFloat(STR_C("Min. spacing (m)"), &m_fill_min_spacing, 0.5f, 2.0f, "%.1f");
         m_fill_min_spacing = std::max(0.0f, m_fill_min_spacing);
-        ImGui::SetNextItemWidth(200.0f);
-        ImGui::DragFloatRange2(STR_C("Scale"), &m_fill_scale_min, &m_fill_scale_max, 0.01f, 0.1f, 5.0f, "min %.2f", "max %.2f");
-        ImGui::Checkbox(STR_C("Random rotation"), &m_fill_random_rotation);
-        if (!m_fill_random_rotation)
-            ui()->render_rotation_controls();
+        ui()->render_rotation_controls();
         ImGui::Checkbox(STR_C("Large models count as ground (terrain tiles)"), &m_fill_models_as_ground);
         ImGui::TreePop();
     }
@@ -5003,10 +5016,8 @@ void editor_mode::render_area_fill()
 
     if (ImGui::Button(STR_C("Fill area")))
         run_area_fill();
-    ImGui::SameLine();
-    std::string const undolabel = format(STR_C("Undo last fill (%zu)"), m_fill_last.size());
-    if (ImGui::Button(undolabel.c_str()) && !m_fill_last.empty())
-        undo_last_area_fill();
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", STR_C("The fill is one step: Ctrl+Z takes it all back, and the outline stays to fill it again"));
 
     if (!m_fill_status.empty())
         ImGui::TextUnformatted(m_fill_status.c_str());
@@ -5227,6 +5238,26 @@ void editor_mode::update_array()
     if (m_array.settings == m_array.applied && base->location() == m_array.location && base->Angles() == m_array.angles && base->Scale() == m_array.scale)
         return;
     shape_array();
+}
+
+void editor_mode::record_added(std::vector<TAnimModel *> const &Models)
+{
+    if (Models.empty())
+        return;
+    trim_history();
+    EditorSnapshot snap;
+    snap.action = EditorSnapshot::Action::Array;
+    snap.layer = Models.front()->layer();
+    for (auto *model : Models)
+    {
+        add_to_hierarchy(model);
+        EditorSnapshot::array_copy copy;
+        copy.model = model;
+        copy.uuid = model->uuid;
+        snap.copies.push_back(std::move(copy));
+    }
+    m_history.push_back(std::move(snap));
+    g_redo.clear();
 }
 
 void editor_mode::restore_array_snapshot(EditorSnapshot Snapshot, std::vector<EditorSnapshot> &Opposite, bool const Undo)
@@ -7625,7 +7656,7 @@ void editor_mode::exit()
     g_redo.clear();
     m_history.clear();
     m_orphans.clear();
-    m_fill_last.clear();
+    m_brush_stroke.clear();
     m_orthophoto.cancel_pending();
     m_orthophoto.detach_scene(); // the layer is an editor aid, keep it out of the other modes
     for (auto &layer : m_wms)
@@ -8187,6 +8218,10 @@ void editor_mode::on_mouse_button(int const Button, int const Action, int const 
         m_input.mouse.button(Button, Action);
         return;
     }
+    // what a click puts in or picks goes where the cursor is now: the point under it is read at once in the next frame, before
+    // the click is handled through the pick, rather than the reading of a few frames ago
+    if (Button == GLFW_MOUSE_BUTTON_LEFT && is_press(Action))
+        GfxRenderer->Mouse_Position_Now();
 
     // a switch being clicked off the view for the template editor takes the left button
     if (m_switch_designer.open && m_switch_designer.picking && Button == GLFW_MOUSE_BUTTON_LEFT)
@@ -8446,7 +8481,7 @@ void editor_mode::on_mouse_button(int const Button, int const Action, int const 
 
                         std::string new_name = "editor_" + cloned->uuid.to_string();
                         cloned->m_name = new_name;
-                        apply_rotation_for_new_node(cloned, rotation_mode, fixed_rotation_value);
+                        apply_variation_for_new_node(cloned, rotation_mode, fixed_rotation_value);
 
                         // record addition for undo (after rotation, so a redo recreates the same thing)
                         std::string as_text;

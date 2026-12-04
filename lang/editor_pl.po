@@ -15438,3 +15438,39 @@ msgstr " (pominięte przez filtr zaznaczenia: %zu)"
 
 msgid "Selection filter on"
 msgstr "Filtr zaznaczenia aktywny"
+
+msgid "The fill is one step: Ctrl+Z takes it all back, and the outline stays to fill it again"
+msgstr "Wypełnienie to jeden krok: Ctrl+Z cofa je w całości, a obrys zostaje, żeby wypełnić go jeszcze raz"
+
+msgid "At 0 the imagery is off: nothing of it is downloaded nor kept in memory until the opacity goes up"
+msgstr "Przy 0 podkład jest wyłączony: nic nie jest pobierane ani trzymane w pamięci, dopóki krycie nie wzrośnie"
+
+msgid "Turn (deg)##vary"
+msgstr "Obrót (st.)##vary"
+
+msgid "The turn about the vertical axis is drawn from this range"
+msgstr "Obrót wokół osi pionowej jest losowany z tego zakresu"
+
+msgid "Tilt (deg)##vary"
+msgstr "Pochylenie (st.)##vary"
+
+msgid "Each model leans by up to this much either way, about x and about z; 0 keeps them upright"
+msgstr "Każdy model przechyla się najwyżej o tyle w obie strony, wokół osi x i z; 0 zostawia je prosto"
+
+msgid "Random size##vary"
+msgstr "Losowy rozmiar##vary"
+
+msgid "The same on every axis##vary"
+msgstr "Jednakowo na wszystkich osiach##vary"
+
+msgid "Scale##vary"
+msgstr "Skala##vary"
+
+msgid "Scale x##vary"
+msgstr "Skala x##vary"
+
+msgid "Scale y (height)##vary"
+msgstr "Skala y (wysokość)##vary"
+
+msgid "Scale z##vary"
+msgstr "Skala z##vary"

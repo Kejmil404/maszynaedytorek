@@ -808,12 +808,17 @@ void editor_orthophoto::enabled(bool State)
 		start_workers();
 		return;
 	}
+	drop_tiles();
+}
+
+void editor_orthophoto::drop_tiles()
+{
 	cancel_pending();
 	for (auto &entry : m_tiles)
 		release_tile(entry.second);
 	m_tiles.clear();
 	++m_generation; // results still in flight are now stale
-	std::lock_guard<std::mutex> lock(m_mutex);
+	std::scoped_lock lock(m_mutex);
 	m_done.clear();
 }
 
@@ -1578,12 +1583,19 @@ void editor_orthophoto::update(glm::dvec3 const &Camera)
 			done = std::move(m_done.front());
 			m_done.pop_front();
 		}
-		if (m_enabled)
+		if (m_enabled && m_config.opacity > 0.0f)
 			uploaded += apply(done, now);
 	}
 
 	if (!m_enabled)
 		return;
+	if (m_config.opacity <= 0.0f)
+	{
+		// see-through: nothing of it is seen, so nothing is asked for nor held; the tiles come back as the opacity goes up
+		if (false == m_tiles.empty())
+			drop_tiles();
+		return;
+	}
 
 	tile_key const centre = camera_tile(Camera);
 	if (centre != m_camera_tile)

@@ -127,6 +127,8 @@ class opengl33_renderer : public gfx_renderer {
         Mouse_Position() const override { return m_worldmousecoordinates; }
     bool
         Mouse_Hit() const override { return m_mousehit; }
+    void
+        Mouse_Position_Now() override { m_mousenow = true; }
     glm::mat4
         Camera_View_Matrix() const override { return glm::mat4( glm::mat3( m_colorpass.pass_camera.modelview() ) ); }
     glm::mat4
@@ -461,6 +463,19 @@ class opengl33_renderer : public gfx_renderer {
     scene::basic_node *m_picksceneryitem{nullptr};
     glm::vec3 m_worldmousecoordinates { 0.f };
     bool m_mousehit { false };
+    // where the cursor was and how the camera stood when the depth under it was asked for: the reading comes a few frames
+    // later, and is turned into a point with these rather than with where the cursor and the camera are by then
+    struct mouse_reading {
+        glm::ivec2 position { 0 };
+        glm::mat4 view { 1.f }; // rotation only, the camera at the origin
+        glm::mat4 projection { 1.f };
+        glm::dvec3 camera { 0.0 };
+    };
+    mouse_reading m_mouseasked;
+    glm::dvec3 m_mouseworld { 0.0 }; // the point last found under the cursor
+    bool m_mousenow { false }; // the next reading is made at once, for a click
+    bool m_mousestale { false }; // the reading on its way was asked for before one made at once, and is dropped
+    float Read_Depth_Now( glm::ivec2 const &Position );
 #ifdef EU07_USE_DEBUG_CAMERA
 	renderpass_config m_worldcamera; // debug item
 #endif

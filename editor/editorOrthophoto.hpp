@@ -251,6 +251,8 @@ class editor_orthophoto
 	std::uint8_t texture_alpha() const; // alpha the textures should carry with the current settings
 	std::size_t apply(result &Result, double Now); // returns bytes uploaded
 	void release_tile(tile &Tile);
+	// the tiles let go of, the work on them dropped: when the layer is off, or see-through
+	void drop_tiles();
 	texture_slot acquire_slot();
 	void sample_ground(tile_key const &Key, tile &Tile);
 	// the height of the ground sampled under a tile beside Own at the point, the tiles with guessed heights left out
