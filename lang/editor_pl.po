@@ -15600,3 +15600,6 @@ msgstr "eksp."
 
 msgid "found by the place"
 msgstr "wykryty z położenia"
+
+msgid "The wheel of the tools at the cursor: let go over a tool, or tap and click"
+msgstr "Kółko narzędzi przy kursorze: puść klawisz nad narzędziem albo stuknij i kliknij"

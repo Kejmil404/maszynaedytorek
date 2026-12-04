@@ -1122,6 +1122,22 @@ class editor_mode : public application_mode, private editor_track::observer, pri
 	void work_area_tools(std::vector<editor_tool_button> &Buttons);
 	// the tools of the field of work in the toolbar, as icons with their names
 	void render_toolbar_tools();
+	// the wheel of the tools of the field of work, at the cursor: opened by ` (the key left of 1), a tool chosen by letting it go
+	// over one, or by a click after a short tap
+	struct tool_wheel
+	{
+		bool open{false};
+		bool held{false}; // the key is still down
+		float x{0.0f}; // its middle, on the screen
+		float y{0.0f};
+		double opened{0.0}; // the time of the ui it was opened at
+		int hovered{-1}; // the tool in the direction of the cursor
+	};
+	tool_wheel m_toolwheel;
+	void render_tool_wheel();
+	void tool_wheel_pick();
+	bool tool_wheel_key(int Key, int Action, bool AnyModifier);
+	bool tool_wheel_click(int Button, int Action);
 	// what the row of the toolbar holds, written at its left end: the fields of work, the tools
 	static void render_toolbar_caption(char const *Text);
 	void render_viewport_gizmo();
@@ -1521,6 +1537,8 @@ class editor_mode : public application_mode, private editor_track::observer, pri
 	work_area current_work_area() const;
 	void choose_work_area(work_area const Area);
 	void render_workspaces();
+	// the name of a field of work, as the column of them shows it
+	static char const *work_area_name(work_area Area);
 	bool m_gizmo_enabled{true};                                  // master switch for the in-viewport gizmo
 	bool m_track_gizmo_on{false};                                // the gizmo in the tracks: off until Q, W or E, so a track isn't moved by chance
 	bool gizmo_shown() const;                                    // the switch of the field of work in use

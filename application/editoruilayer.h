@@ -216,6 +216,10 @@ class editor_ui : public ui_layer
 	void render_() override;
 	// docks the windows of the editor in their default places
 	void build_default_layout(unsigned int const Dockspace);
+  public:
+	// the width of the column of the fields of work at the left: the longest of their names, in the font of the panels
+	static float workspace_bar_width() { return std::round(ImGui::GetFontSize() * 6.5f); }
+  private:
 	// unpinned docks: at the start of the frame the windows are hidden, docked back or placed over the view, at its end the strips and pins are drawn
 	void autohide_begin();
 	void autohide_place();

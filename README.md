@@ -14,6 +14,9 @@ MaSzyna executable source code is licensed under the [MPL 2.0](https://www.mozil
 
 ## Zmiany w tym forku (edytor scenerii)
 
+> **Gałąź `feat/editor-new-ui`: nowy układ interfejsu edytora** (osobne buildy w Releases, `build-feat-editor-new-ui-…`). Tryby pracy w pionowym pasku po lewej (znaczek „eksp.” przy eksperymentalnych), w górnym pasku nazwa trybu i jego narzędzia, kółko narzędzi pod klawiszem `` ` `` (puść nad narzędziem albo stuknij i kliknij), domyślnie: opcje narzędzia po lewej, Inspektor oraz Warstwy i Scena po prawej, bank obiektów na dole. Układ okien zapisany wcześniej zostaje raz ułożony od nowa.
+
+
 Sceneria zapisana tym edytorem wczytuje się w oryginalnym buildzie: zmiany są tylko w edytorze, a do scenerii trafiają wyłącznie zwykłe wpisy i pliki, które oryginał już czyta.
 
 **Teren**

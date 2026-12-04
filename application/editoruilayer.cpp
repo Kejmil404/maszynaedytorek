@@ -48,7 +48,8 @@ void editor_ui::render_dockspace()
 {
 	// windows of the editor are docked around the 3d view, which is left free in the middle
 	auto *viewport{ImGui::GetMainViewport()};
-	auto const dockspace{ImGui::GetID("###editordockspace")};
+	// the layout of the new interface under a name of its own: a layout saved before is set out anew once
+	auto const dockspace{ImGui::GetID("###editordockspace2")};
 	m_dockspace = dockspace;
 	if (m_layoutreset || ImGui::DockBuilderGetNode(dockspace) == nullptr)
 	{
@@ -84,22 +85,23 @@ void editor_ui::build_default_layout(unsigned int const Dockspace)
 	// widths in pixels the windows need, as parts of the room there is
 	auto const width{std::max(viewport->WorkSize.x, 1.0f)};
 	auto const height{std::max(viewport->WorkSize.y, 1.0f)};
-	auto const left_width{std::min(400.0f * Global.ui_scale, width * 0.3f)};
+	auto const left_width{std::min(360.0f * Global.ui_scale, width * 0.3f)};
 	auto const right_width{std::min(460.0f * Global.ui_scale, width * 0.3f)};
 	auto const bottom_height{std::min(280.0f * Global.ui_scale, height * 0.35f)};
 	ImGuiID center{Dockspace};
 	auto const right{ImGui::DockBuilderSplitNode(center, ImGuiDir_Right, right_width / width, nullptr, &center)};
 	auto const left{ImGui::DockBuilderSplitNode(center, ImGuiDir_Left, left_width / (width - right_width), nullptr, &center)};
 	auto const bottom{ImGui::DockBuilderSplitNode(center, ImGuiDir_Down, bottom_height / height, nullptr, &center)};
-	// left: settings of the tool in use above, the scenery below
-	ImGuiID lefttop{left};
-	auto const leftbottom{ImGui::DockBuilderSplitNode(lefttop, ImGuiDir_Down, 0.5f, nullptr, &lefttop)};
+	// left: the settings of the tool in use, always in the same place. right: what's selected over the scenery, its layers and
+	// its tree; the other windows by the inspector
 	// windows are found by the stable part of their names, after ###
-	ImGui::DockBuilderDockWindow("###tooloptions", lefttop);
-	for (auto const *window : {"###scenetree", "###Layers", "###scenehierarchy"})
-		ImGui::DockBuilderDockWindow(window, leftbottom);
+	ImGui::DockBuilderDockWindow("###tooloptions", left);
+	ImGuiID righttop{right};
+	auto const rightbottom{ImGui::DockBuilderSplitNode(righttop, ImGuiDir_Down, 0.4f, nullptr, &righttop)};
 	for (auto const *window : {"###inspector", "###editorsettings", "###Include database", "###orthophoto", "###environment"})
-		ImGui::DockBuilderDockWindow(window, right);
+		ImGui::DockBuilderDockWindow(window, righttop);
+	for (auto const *window : {"###Layers", "###scenetree", "###scenehierarchy"})
+		ImGui::DockBuilderDockWindow(window, rightbottom);
 	// bottom: the node bank, and the model sets by its side, the models are dragged from the one to the other
 	ImGuiID bottomleft{bottom};
 	auto const bottomright{ImGui::DockBuilderSplitNode(bottomleft, ImGuiDir_Right, 0.45f, nullptr, &bottomleft)};
@@ -607,14 +609,14 @@ void editor_ui::render_()
 	}
 	auto *viewport{ImGui::GetMainViewport()};
 	auto const flags{ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_MenuBar};
-	// the fields of work of the editor under the menu, in a row twice as high; the tools of the one chosen in the toolbar under it
+	// the fields of work of the editor in a column at the left, under the menu; the tools of the one chosen in the toolbar at the top
 	if (m_workspacebar)
 	{
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
 		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, 0.0f));
-		// opaque as the toolbar under it: the bright sky through it leaves its names unreadable
+		// opaque as the toolbar: the bright sky through it leaves its names unreadable
 		ImGui::PushStyleColor(ImGuiCol_WindowBg, ImGui::GetStyleColorVec4(ImGuiCol_MenuBarBg));
-		auto const workspaces{ImGui::BeginViewportSideBar("##editorworkspaces", viewport, ImGuiDir_Up, ImGui::GetFrameHeight() * 2.0f, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollWithMouse)};
+		auto const workspaces{ImGui::BeginViewportSideBar("##editorworkspaces", viewport, ImGuiDir_Left, workspace_bar_width(), ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollWithMouse)};
 		ImGui::PopStyleColor();
 		if (workspaces)
 		{

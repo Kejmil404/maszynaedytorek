@@ -5542,42 +5542,64 @@ void editor_mode::render_workspaces()
 	}
 	std::array const keys{"F2", "F3", "F4", "F5", "F6", "F7"};
 	auto const current{current_work_area()};
-	auto const &style{ImGui::GetStyle()};
 	auto *list{ImGui::GetWindowDrawList()};
-	// bigger and bold, with the font made for it if there's one, or drawn twice a pixel apart
-	auto *font{ui_layer::font_bold != nullptr ? ui_layer::font_bold : ImGui::GetFont()};
-	auto const fontsize{ui_layer::font_bold != nullptr ? ui_layer::font_bold->FontSize : ImGui::GetFontSize() * 1.25f};
-	auto const height{ImGui::GetWindowHeight()};
-	auto const padding{style.FramePadding.x * 3.0f};
-	// the icon of the field of work before its name
+	// a column of the fields of work: the icon over the name of each, the experimental ones marked under it
+	auto const width{ImGui::GetWindowWidth()};
 	auto const iconside{editor_icons::size()};
-	auto const spacing{style.ItemInnerSpacing.x * 1.5f};
-	render_toolbar_caption(STR_C("Work modes"));
+	auto const fontsize{ImGui::GetFontSize()};
+	auto const small{fontsize * 0.8f};
+	auto const padding{fontsize * 0.45f};
+	auto const accent{std::max(3.0f, std::round(fontsize * 0.22f))};
+	ImGui::SetCursorScreenPos(ImVec2(ImGui::GetWindowPos().x, ImGui::GetWindowPos().y + padding));
 	for (auto const &entry : areas)
 	{
-		auto const text{font->CalcTextSizeA(fontsize, FLT_MAX, 0.0f, entry.label)};
-		ImVec2 const size{text.x + iconside + spacing + padding * 2.0f, height};
+		auto const experimental{entry.which == work_area::events || entry.which == work_area::cables};
+		auto const height{padding * 2.0f + iconside + fontsize * 1.2f + (experimental ? small : 0.0f)};
 		auto const position{ImGui::GetCursorScreenPos()};
 		ImGui::PushID(static_cast<int>(entry.which));
-		if (ImGui::InvisibleButton("##area", size))
+		if (ImGui::InvisibleButton("##area", ImVec2(width, height)))
 			choose_work_area(entry.which);
 		ImGui::PopID();
 		auto const hovered{ImGui::IsItemHovered()};
 		auto const chosen{entry.which == current};
-		ImVec2 const end{position.x + size.x, position.y + size.y};
+		ImVec2 const end{position.x + width, position.y + height};
 		if (chosen || hovered)
 			list->AddRectFilled(position, end, ImGui::GetColorU32(chosen ? ImGuiCol_Header : ImGuiCol_HeaderHovered));
 		if (chosen)
-			list->AddRectFilled(ImVec2(position.x, end.y - 3.0f), end, ImGui::GetColorU32(ImGuiCol_CheckMark));
-		ImVec2 const textposition{position.x + padding + iconside + spacing, position.y + (height - text.y) * 0.5f};
+			list->AddRectFilled(position, ImVec2(position.x + accent, end.y), ImGui::GetColorU32(ImGuiCol_CheckMark));
 		auto const color{ImGui::GetColorU32(chosen ? ImGuiCol_Text : ImGuiCol_TextDisabled)};
-		editor_icons::draw(list, entry.picture, ImVec2(position.x + padding + iconside * 0.5f, position.y + height * 0.5f), color);
-		list->AddText(font, fontsize, textposition, color, entry.label);
-		if (ui_layer::font_bold == nullptr)
-			list->AddText(font, fontsize, ImVec2(textposition.x + 1.0f, textposition.y), color, entry.label);
+		auto const middle{position.x + width * 0.5f};
+		editor_icons::draw(list, entry.picture, ImVec2(middle, position.y + padding + iconside * 0.5f), color);
+		auto const text{ImGui::CalcTextSize(entry.label)};
+		list->AddText(ImVec2(std::round(middle - text.x * 0.5f), position.y + padding + iconside + fontsize * 0.15f), color, entry.label);
+		if (experimental)
+		{
+			// a mark as quiet as the name of a disabled item: the field of work is there because the experimental functions are on
+			auto const mark{STR_C("exp.")};
+			auto const marksize{ImGui::GetFont()->CalcTextSizeA(small, FLT_MAX, 0.0f, mark)};
+			list->AddText(ImGui::GetFont(), small, ImVec2(std::round(middle - marksize.x * 0.5f), position.y + padding + iconside + fontsize * 1.25f), ImGui::GetColorU32(ImGuiCol_TextDisabled), mark);
+		}
 		if (hovered)
 			ImGui::SetTooltip("%s  [%s]", entry.tooltip, keys[static_cast<int>(entry.which)]);
-		ImGui::SameLine(0.0f, style.ItemSpacing.x);
+	}
+}
+
+char const *editor_mode::work_area_name(work_area const Area)
+{
+	switch (Area)
+	{
+	case work_area::tracks:
+		return STR_C("Tracks");
+	case work_area::roads:
+		return STR_C("Roads");
+	case work_area::terrain:
+		return STR_C("Terrain");
+	case work_area::events:
+		return STR_C("Events");
+	case work_area::cables:
+		return STR_C("Cables");
+	default:
+		return STR_C("Surroundings");
 	}
 }
 
@@ -6583,7 +6605,7 @@ void editor_mode::render_shortcuts_window()
 	      {"Ctrl+Shift+F11", "Export scenery dump"},
 	      {"F11", "Leave the editor"},
 	      {"F10", "Quit the simulator"}}},
-	    {"Fields of work", {{"F2", "Surroundings"}, {"F3", "Tracks"}, {"F4", "Roads"}, {"F5", "Terrain"}}},
+	    {"Fields of work", {{"F2", "Surroundings"}, {"F3", "Tracks"}, {"F4", "Roads"}, {"F5", "Terrain"}, {"`", "The wheel of the tools at the cursor: let go over a tool, or tap and click"}}},
 	    {"Camera",
 	     {{"RMB held, mouse", "Look around"},
 	      {"RMB held, W S A D", "Fly forwards, back, left, right (arrows in the legacy scheme)"},
@@ -7826,6 +7848,10 @@ void editor_mode::on_key(int const Key, int const Scancode, int const Action, in
     if (!anyModifier && m_userinterface->on_key(Key, Action))
         return;
 
+    // the wheel of the tools at the cursor
+    if (tool_wheel_key(Key, Action, anyModifier))
+        return;
+
     // riding along the track the keys drive the camera; Y starts the ride on the track under the cursor
     if (false == ImGui::GetIO().WantTextInput)
     {
@@ -8265,6 +8291,13 @@ void editor_mode::on_mouse_button(int const Button, int const Action, int const 
         m_input.mouse.button(Button, Action);
         return;
     }
+    // a click while the wheel of the tools is open belongs to it
+    if (tool_wheel_click(Button, Action))
+    {
+        m_input.mouse.button(Button, Action);
+        return;
+    }
+
     // what a click puts in or picks goes where the cursor is now: the point under it is read at once in the next frame, before
     // the click is handled through the pick, rather than the reading of a few frames ago
     if (Button == GLFW_MOUSE_BUTTON_LEFT && is_press(Action))

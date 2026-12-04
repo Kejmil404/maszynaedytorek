@@ -26,6 +26,7 @@ http://mozilla.org/MPL/2.0/.
 #include <array>
 #include <cmath>
 #include <functional>
+#include <numbers>
 #include <vector>
 
 struct editor_tool_button
@@ -127,6 +128,7 @@ void icon_button(tool_button const &Button, ImVec2 const &Position, int const Id
 
 void editor_mode::render_viewport_overlays()
 {
+	render_tool_wheel();
 	auto const width{editor_ui::view_max().x - editor_ui::view_min().x};
 	auto const height{editor_ui::view_max().y - editor_ui::view_min().y};
 	// a view squeezed between the docks has no room for them
@@ -311,14 +313,17 @@ void editor_mode::work_area_tools(std::vector<tool_button> &Buttons)
 
 void editor_mode::render_toolbar_caption(char const *Text)
 {
-	// as wide in both rows, so the buttons of the rows start one under the other. the rows are drawn with no spacing of items
+	// the name of the field of work the tools are of, before them; as wide as the longest name, so the tools stay in place
 	auto const margin{std::round(ImGui::GetFontSize() * 0.75f)};
-	auto const width{std::max(ImGui::CalcTextSize(STR_C("Work modes")).x, ImGui::CalcTextSize(STR_C("Tools")).x) + 2.0f * margin};
+	auto widest{0.0f};
+	for (auto const area : {work_area::surroundings, work_area::tracks, work_area::roads, work_area::terrain, work_area::events, work_area::cables})
+		widest = std::max(widest, ImGui::CalcTextSize(work_area_name(area)).x);
+	auto const width{widest + 2.0f * margin};
 	auto const position{ImGui::GetWindowPos()};
 	auto const height{ImGui::GetWindowHeight()};
 	auto *list{ImGui::GetWindowDrawList()};
 	auto const text{ImGui::CalcTextSize(Text)};
-	list->AddText(ImVec2(position.x + margin, std::round(position.y + (height - text.y) * 0.5f)), ImGui::GetColorU32(ImGuiCol_TextDisabled), Text);
+	list->AddText(ImVec2(position.x + margin, std::round(position.y + (height - text.y) * 0.5f)), ImGui::GetColorU32(ImGuiCol_Text), Text);
 	list->AddLine(ImVec2(position.x + width, position.y + height * 0.2f), ImVec2(position.x + width, position.y + height * 0.8f), ImGui::GetColorU32(ImGuiCol_Separator));
 	ImGui::SetCursorScreenPos(position);
 	ImGui::Dummy(ImVec2(width + margin * 0.5f, height));
@@ -327,7 +332,7 @@ void editor_mode::render_toolbar_caption(char const *Text)
 
 void editor_mode::render_toolbar_tools()
 {
-	render_toolbar_caption(STR_C("Tools"));
+	render_toolbar_caption(work_area_name(current_work_area()));
 	std::vector<tool_button> buttons;
 	buttons.reserve(24);
 	work_area_tools(buttons);
@@ -632,4 +637,141 @@ void editor_mode::look_along_axis(int const Axis, bool const Positive)
 	Camera.Angle.y = std::atan2(-where.x, -where.z);
 	Camera.Angle.x = 0.0;
 	Camera.Angle.z = 0.0;
+}
+
+namespace
+{
+// the tools a wheel offers: those of the toolbar which do something now
+std::vector<tool_button> wheel_tools(std::vector<tool_button> Buttons)
+{
+	std::erase_if(Buttons, [](tool_button const &Button) { return false == Button.enabled || false == static_cast<bool>(Button.action); });
+	return Buttons;
+}
+
+// where a tool of the wheel stands around its middle: the first at the top, the others after it clockwise
+ImVec2 wheel_place(ImVec2 const &Centre, float const Radius, int const Index, int const Count)
+{
+	auto const angle{2.0 * std::numbers::pi * Index / Count};
+	return ImVec2(Centre.x + static_cast<float>(std::sin(angle)) * Radius, Centre.y - static_cast<float>(std::cos(angle)) * Radius);
+}
+} // namespace
+
+void editor_mode::render_tool_wheel()
+{
+	if (false == m_toolwheel.open)
+		return;
+	std::vector<tool_button> all;
+	work_area_tools(all);
+	auto const buttons{wheel_tools(std::move(all))};
+	if (buttons.empty())
+	{
+		m_toolwheel.open = false;
+		return;
+	}
+	auto const s{scale()};
+	auto const count{static_cast<int>(buttons.size())};
+	auto const radius{std::max(110.0f, 18.0f * count) * s};
+	auto const dead{22.0f * s};
+	ImVec2 const centre{m_toolwheel.x, m_toolwheel.y};
+	auto const &mouse{ImGui::GetIO().MousePos};
+	auto const dx{mouse.x - centre.x};
+	auto const dy{mouse.y - centre.y};
+	// the tool in the direction of the cursor, once it's off the middle
+	m_toolwheel.hovered = -1;
+	if (dx * dx + dy * dy > dead * dead)
+	{
+		auto angle{std::atan2(static_cast<double>(dx), static_cast<double>(-dy))};
+		if (angle < 0.0)
+			angle += 2.0 * std::numbers::pi;
+		m_toolwheel.hovered = static_cast<int>(std::lround(angle / (2.0 * std::numbers::pi / count))) % count;
+	}
+	auto *list{ImGui::GetForegroundDrawList(ImGui::GetMainViewport())};
+	auto const accent{ImGui::GetColorU32(ImGuiCol_CheckMark)};
+	list->AddCircleFilled(centre, dead, ImGui::GetColorU32(ImGuiCol_WindowBg, 0.9f));
+	list->AddCircle(centre, dead, accent, 0, 2.0f * s);
+	if (m_toolwheel.hovered >= 0)
+		list->AddLine(centre, wheel_place(centre, radius - 18.0f * s, m_toolwheel.hovered, count), accent, 2.0f * s);
+	auto const iconside{editor_icons::size()};
+	auto const pad{8.0f * s};
+	auto const height{iconside + 2.0f * pad};
+	for (int index = 0; index < count; ++index)
+	{
+		auto const &button{buttons[index]};
+		auto const text{ImGui::CalcTextSize(button.label)};
+		ImVec2 const size{pad * 3.0f + iconside + text.x, height};
+		auto const place{wheel_place(centre, radius, index, count)};
+		ImVec2 const from{std::round(place.x - size.x * 0.5f), std::round(place.y - size.y * 0.5f)};
+		ImVec2 const to{from.x + size.x, from.y + size.y};
+		auto const hovered{index == m_toolwheel.hovered};
+		list->AddRectFilled(from, to, ImGui::GetColorU32(hovered ? ImGuiCol_HeaderActive : ImGuiCol_WindowBg, hovered ? 1.0f : 0.95f), height * 0.5f);
+		list->AddRect(from, to, button.chosen ? accent : ImGui::GetColorU32(ImGuiCol_Border), height * 0.5f, 0, (button.chosen ? 2.0f : 1.0f) * s);
+		auto const colour{ImGui::GetColorU32(ImGuiCol_Text)};
+		auto const middle{from.y + size.y * 0.5f};
+		if (button.picture != icon::count)
+			editor_icons::draw(list, button.picture, ImVec2(from.x + pad * 1.5f + iconside * 0.5f, middle), button.chosen && button.accent != 0 ? button.accent : colour);
+		list->AddText(ImVec2(from.x + pad * 2.0f + iconside, std::round(middle - ImGui::GetFontSize() * 0.5f)), colour, button.label);
+	}
+}
+
+void editor_mode::tool_wheel_pick()
+{
+	std::vector<tool_button> all;
+	work_area_tools(all);
+	auto const buttons{wheel_tools(std::move(all))};
+	auto const hovered{m_toolwheel.hovered};
+	m_toolwheel.open = false;
+	m_toolwheel.held = false;
+	if (hovered >= 0 && hovered < static_cast<int>(buttons.size()))
+		buttons[hovered].action();
+}
+
+bool editor_mode::tool_wheel_key(int const Key, int const Action, bool const AnyModifier)
+{
+	if (Key == GLFW_KEY_ESCAPE && Action == GLFW_PRESS && m_toolwheel.open)
+	{
+		m_toolwheel.open = false;
+		return true;
+	}
+	if (Key != GLFW_KEY_GRAVE_ACCENT || AnyModifier || ImGui::GetIO().WantTextInput)
+		return false;
+	if (Action == GLFW_PRESS)
+	{
+		// pressed again while it's open: it closes
+		if (m_toolwheel.open)
+		{
+			m_toolwheel.open = false;
+			return true;
+		}
+		auto const &mouse{ImGui::GetIO().MousePos};
+		m_toolwheel.open = true;
+		m_toolwheel.held = true;
+		m_toolwheel.x = mouse.x;
+		m_toolwheel.y = mouse.y;
+		m_toolwheel.opened = ImGui::GetTime();
+		m_toolwheel.hovered = -1;
+		return true;
+	}
+	if (Action == GLFW_RELEASE && m_toolwheel.held)
+	{
+		// let go over a tool: it's chosen. a short tap leaves the wheel open for a click, a long hold let go in the middle closes it
+		m_toolwheel.held = false;
+		if (m_toolwheel.hovered >= 0)
+			tool_wheel_pick();
+		else if (ImGui::GetTime() - m_toolwheel.opened > 0.3)
+			m_toolwheel.open = false;
+		return true;
+	}
+	return Action == GLFW_REPEAT;
+}
+
+bool editor_mode::tool_wheel_click(int const Button, int const Action)
+{
+	if (false == m_toolwheel.open || Action != GLFW_PRESS)
+		return false;
+	// a click over a tool chooses it, anywhere else it closes the wheel; either way it's not a click in the view
+	if (Button == GLFW_MOUSE_BUTTON_LEFT)
+		tool_wheel_pick();
+	else
+		m_toolwheel.open = false;
+	return true;
 }
