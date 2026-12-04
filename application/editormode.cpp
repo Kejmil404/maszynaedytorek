@@ -5547,14 +5547,14 @@ void editor_mode::render_workspaces()
 	auto const width{ImGui::GetWindowWidth()};
 	auto const iconside{editor_icons::size()};
 	auto const fontsize{ImGui::GetFontSize()};
-	auto const small{fontsize * 0.8f};
+	auto const marksize_font{fontsize * 0.8f};
 	auto const padding{fontsize * 0.45f};
 	auto const accent{std::max(3.0f, std::round(fontsize * 0.22f))};
 	ImGui::SetCursorScreenPos(ImVec2(ImGui::GetWindowPos().x, ImGui::GetWindowPos().y + padding));
 	for (auto const &entry : areas)
 	{
 		auto const experimental{entry.which == work_area::events || entry.which == work_area::cables};
-		auto const height{padding * 2.0f + iconside + fontsize * 1.2f + (experimental ? small : 0.0f)};
+		auto const height{padding * 2.0f + iconside + fontsize * 1.2f + (experimental ? marksize_font : 0.0f)};
 		auto const position{ImGui::GetCursorScreenPos()};
 		ImGui::PushID(static_cast<int>(entry.which));
 		if (ImGui::InvisibleButton("##area", ImVec2(width, height)))
@@ -5576,8 +5576,8 @@ void editor_mode::render_workspaces()
 		{
 			// a mark as quiet as the name of a disabled item: the field of work is there because the experimental functions are on
 			auto const mark{STR_C("exp.")};
-			auto const marksize{ImGui::GetFont()->CalcTextSizeA(small, FLT_MAX, 0.0f, mark)};
-			list->AddText(ImGui::GetFont(), small, ImVec2(std::round(middle - marksize.x * 0.5f), position.y + padding + iconside + fontsize * 1.25f), ImGui::GetColorU32(ImGuiCol_TextDisabled), mark);
+			auto const marksize{ImGui::GetFont()->CalcTextSizeA(marksize_font, FLT_MAX, 0.0f, mark)};
+			list->AddText(ImGui::GetFont(), marksize_font, ImVec2(std::round(middle - marksize.x * 0.5f), position.y + padding + iconside + fontsize * 1.25f), ImGui::GetColorU32(ImGuiCol_TextDisabled), mark);
 		}
 		if (hovered)
 			ImGui::SetTooltip("%s  [%s]", entry.tooltip, keys[static_cast<int>(entry.which)]);
