@@ -15474,3 +15474,129 @@ msgstr "Skala y (wysokość)##vary"
 
 msgid "Scale z##vary"
 msgstr "Skala z##vary"
+
+msgid " (at most %zu at once)"
+msgstr " (najwyżej %zu naraz)"
+
+msgid "%s, objects of the kind %s of BDOT10k reaching into the outline"
+msgstr "%s, obiekty rodzaju %s z BDOT10k sięgające do obrysu"
+
+msgid "%zu models of the node bank"
+msgstr "Modeli w banku obiektów: %zu"
+
+msgid "%zu models of the vegetation selected; Del deletes them"
+msgstr "Zaznaczono modeli roślinności: %zu; Del je usuwa"
+
+msgid "; no models for %s"
+msgstr "; brak modeli dla: %s"
+
+msgid "An experimental function: it can be turned off in the settings of the editor"
+msgstr "Funkcja eksperymentalna: można ją wyłączyć w ustawieniach edytora"
+
+msgid "Away from tracks and roads (m)"
+msgstr "Odstęp od torów i dróg (m)"
+
+msgid "BDOT10k has no vegetation in this outline"
+msgstr "BDOT10k nie ma roślinności w tym obrysie"
+
+msgid "Bushes"
+msgstr "Roślinność krzewiasta"
+
+msgid "County (TERYT)"
+msgstr "Powiat (TERYT)"
+
+msgid "County: %s"
+msgstr "Powiat: %s"
+
+msgid "Downloading the data of the county"
+msgstr "Pobieranie danych powiatu"
+
+msgid "Draw the outline first: LMB on the ground"
+msgstr "Najpierw narysuj obrys: LPM na ziemi"
+
+msgid "Finding the county of the place..."
+msgstr "Szukanie powiatu dla tego miejsca..."
+
+msgid "Forests and trees"
+msgstr "Tereny leśne i zadrzewione"
+
+msgid "Forests, trees, bushes and grass of BDOT10k, the topographic database of GUGiK, planted inside the outline"
+msgstr "Lasy, zadrzewienia, krzewy i trawy z BDOT10k (bazy topograficznej GUGiK) sadzone w obrysie"
+
+msgid "Grass and crops"
+msgstr "Roślinność trawiasta i uprawy"
+
+msgid "Into a layer of its own, <scenery>_roslinnosc.scm; Ctrl+Z takes the planting back as a whole"
+msgstr "Do osobnej warstwy <sceneria>_roslinnosc.scm; Ctrl+Z cofa całe sadzenie"
+
+msgid "Load the vegetation of the outline"
+msgstr "Wczytaj roślinność obrysu"
+
+msgid "Models found by their names"
+msgstr "Modele dobrane po nazwach"
+
+msgid "Natural objects, lines"
+msgstr "Obiekty przyrodnicze, linie"
+
+msgid "Natural objects, points"
+msgstr "Obiekty przyrodnicze, punkty"
+
+msgid "No county was found for the area; give its TERYT code by hand"
+msgstr "Nie znaleziono powiatu dla obszaru; wpisz ręcznie jego kod TERYT"
+
+msgid "Nothing planted: no models for %s"
+msgstr "Nic nie posadzono: brak modeli dla: %s"
+
+msgid "Nothing to plant: no kind of the vegetation is ticked, or the outline has none of it"
+msgstr "Nie ma czego sadzić: żaden rodzaj roślinności nie jest zaznaczony albo w obrysie go nie ma"
+
+msgid "Per 100 m"
+msgstr "Na 100 m"
+
+msgid "Plant the vegetation"
+msgstr "Posadź roślinność"
+
+msgid "Planted %zu models; Ctrl+Z takes them back"
+msgstr "Posadzono modeli: %zu; Ctrl+Z je cofa"
+
+msgid "Reading the vegetation of the county"
+msgstr "Odczyt roślinności powiatu"
+
+msgid "Select the planted vegetation"
+msgstr "Zaznacz posadzoną roślinność"
+
+msgid "Selects the models of the layer of the vegetation inside the outline: Del deletes them"
+msgstr "Zaznacza modele z warstwy roślinności wewnątrz obrysu: Del je usuwa"
+
+msgid "The county of the place wasn't found:"
+msgstr "Nie udało się znaleźć powiatu:"
+
+msgid "The data of the county couldn't be downloaded"
+msgstr "Nie udało się pobrać danych powiatu"
+
+msgid "The data of the county couldn't be read"
+msgstr "Nie udało się odczytać danych powiatu"
+
+msgid "The four digits of the code of the county; empty: found through the ULDK service of GUGiK. Several: separated by commas"
+msgstr "Cztery cyfry kodu powiatu; puste: znajdzie go usługa ULDK GUGiK. Kilka: po przecinku"
+
+msgid "The models of the node bank whose files are named after trees, bushes or grass, as the kind is; else a set of your own"
+msgstr "Modele z banku obiektów, których pliki nazywają się jak drzewa, krzewy lub trawy, zależnie od rodzaju; inaczej własny zestaw"
+
+msgid "The scenery isn't placed on the map yet: set its place in the orthophoto settings first"
+msgstr "Sceneria nie ma jeszcze położenia na mapie: najpierw ustaw je w ustawieniach podkładu satelitarnego"
+
+msgid "The whole outline"
+msgstr "Cały obrys"
+
+msgid "Unpacking the data of the county"
+msgstr "Rozpakowywanie danych powiatu"
+
+msgid "Vegetation of the geoportal"
+msgstr "Roślinność z geoportalu"
+
+msgid "exp."
+msgstr "eksp."
+
+msgid "found by the place"
+msgstr "wykryty z położenia"

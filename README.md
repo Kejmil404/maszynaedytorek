@@ -58,6 +58,7 @@ Sceneria zapisana tym edytorem wczytuje się w oryginalnym buildzie: zmiany są 
 - Wypełnianie obszaru i jedno maźnięcie pędzla to jeden krok Ctrl+Z; obrys wypełnienia zostaje do ponownej próby.
 - Losowość przy wstawianiu, pędzlu i wypełnianiu: zakres obrotu, pochylenie X/Z i losowa skala (jednakowa albo osobno dla osi), zapamiętywane w ustawieniach edytora.
 - Podkład satelitarny przy kryciu 0 jest wyłączony: nic nie pobiera ani nie trzyma w pamięci.
+- Roślinność z geoportalu (eksperymentalne, w Wypełnij obszar): obrysy lasów, zadrzewień, krzewów i traw z BDOT10k dla powiatu scenerii (pobierane raz, w pamięci podręcznej), dla każdego rodzaju modele z banku dobrane po nazwach albo własny zestaw i gęstość; odstęp od torów i dróg; wszystko do osobnej warstwy `<sceneria>_roslinnosc.scm`, jedno sadzenie = jeden krok Ctrl+Z.
 - Poprawka pozycji kursora (głównie Windows): odczyt głębokości przeliczany z pozycją kursora i kamerą z chwili zlecenia, a przy kliknięciu odczyt od razu; modele trafiają w miejsce kliknięcia.
 
 

@@ -217,6 +217,9 @@ struct editor_mode_model_lights
 	bool operator==(editor_mode_model_lights const &) const = default;
 };
 
+// the state of the area fill with the vegetation of BDOT10k, see editormodevegetation.cpp
+struct editor_mode_vegetation;
+
 class editor_mode : public application_mode, private editor_track::observer, private editor_services
 {
 
@@ -1216,6 +1219,16 @@ class editor_mode : public application_mode, private editor_track::observer, pri
 	void run_area_fill();
 	// models added together, by a fill or a stroke of the brush: one step of the history, as an array or a paste is
 	void record_added(std::vector<TAnimModel *> const &Models);
+	// models of the templates put on the ground at the points, inside the outline of the area fill, which gives the heights the
+	// ground is looked for at; into the layer given, else the active one. Unsupported counts those with no ground under them
+	std::vector<TAnimModel *> plant_on_ground(std::vector<glm::dvec2> const &Points, std::vector<std::string const *> const &Templates, scene::layer_handle Layer, std::size_t &Unsupported);
+	// the area fill with the vegetation of BDOT10k (experimental): its part of the panel, the planting, and the selection of
+	// what was planted so in the outline
+	void render_vegetation_fill();
+	void run_vegetation_fill();
+	void select_vegetation();
+	bool m_fill_bdot{false}; // the area fill plants the vegetation of BDOT10k rather than filling the whole outline
+	std::shared_ptr<editor_mode_vegetation> m_vegetation; // made when it's first used
 	std::vector<glm::dvec3> m_fill_points; // outline vertices (world space) in click order
 	std::vector<std::string> m_fill_custom; // user-assembled package of node templates
 	int m_fill_custom_idx{-1};

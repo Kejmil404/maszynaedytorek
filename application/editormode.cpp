@@ -4774,15 +4774,91 @@ void editor_mode::add_area_fill_point()
     m_fill_points.push_back(placement_on_ground(world));
 }
 
-void editor_mode::run_area_fill()
+std::vector<TAnimModel *> editor_mode::plant_on_ground(std::vector<glm::dvec2> const &Points, std::vector<std::string const *> const &Templates, scene::layer_handle const Layer, std::size_t &Unsupported)
 {
-    // limits keeping a single click from freezing the editor for too long
-    std::size_t constexpr max_objects = 20000;
     // large model instances (e.g. terrain tiles) are treated as ground, smaller ones (houses, trees) are not
     float constexpr terrain_model_radius = 50.0f;
     // ground is searched up to this far above the height interpolated from the outline points,
     // so hills inside the outline are found but bridges or roofs high above it are not
     double constexpr height_tolerance = 50.0;
+
+    std::vector<TAnimModel *> created;
+    if (Points.empty() || m_fill_points.empty())
+        return created;
+    glm::dvec2 bmin(std::numeric_limits<double>::max());
+    glm::dvec2 bmax(-std::numeric_limits<double>::max());
+    for (auto const &p : m_fill_points)
+    {
+        bmin = glm::min(bmin, glm::dvec2(p.x, p.z));
+        bmax = glm::max(bmax, glm::dvec2(p.x, p.z));
+    }
+
+    // ground geometry within the area
+    std::vector<world_triangle> triangles;
+    gather_ground_triangles(bmin, bmax, m_fill_models_as_ground, terrain_model_radius, triangles);
+    triangle_grid const ground(std::move(triangles), bmin, bmax);
+    auto const terrains = active_terrains();
+
+    auto const rotation_mode = ui()->rot_mode();
+    auto const fixed_rotation_value = ui()->rot_val();
+
+    created.reserve(Points.size());
+    for (std::size_t index = 0; index < Points.size() && index < Templates.size(); ++index)
+    {
+        auto const &p{Points[index]};
+        if (Templates[index] == nullptr)
+            continue;
+        // reference height: the outline points, weighted by inverse squared distance
+        double weights = 0.0;
+        double reference = 0.0;
+        for (auto const &v : m_fill_points)
+        {
+            double const w = 1.0 / std::max(1e-6, glm::length2(glm::dvec2(v.x, v.z) - p));
+            weights += w;
+            reference += w * v.y;
+        }
+        reference /= weights;
+        double const ceiling = reference + height_tolerance;
+
+        double y = -std::numeric_limits<double>::max();
+        bool found = ground.height_at(p.x, p.y, ceiling, y);
+        for (editor_terrain *terrain : terrains)
+        {
+            if (!terrain->contains(p.x, p.y))
+                continue;
+            double const h = terrain->height_at(p.x, p.y);
+            if (h <= ceiling && (!found || h > y))
+            {
+                y = h;
+                found = true;
+            }
+        }
+        if (!found)
+        {
+            y = reference;
+            ++Unsupported;
+        }
+
+        glm::dvec3 const location(p.x, y, p.y);
+        if (!simulation::Region->point_inside(location))
+            continue;
+
+        // NOTE: no names here either, same as with the brush
+        TAnimModel *cloned = simulation::State.create_model(*Templates[index], std::string{}, location);
+        if (!cloned)
+            continue;
+        if (Layer != null_handle)
+            scene::Layers.move(cloned, Layer);
+        apply_variation_for_new_node(cloned, rotation_mode, fixed_rotation_value);
+        created.push_back(cloned);
+    }
+    return created;
+}
+
+void editor_mode::run_area_fill()
+{
+    // limits keeping a single click from freezing the editor for too long
+    std::size_t constexpr max_objects = 20000;
 
     if (m_fill_points.size() < 3)
     {
@@ -4857,62 +4933,13 @@ void editor_mode::run_area_fill()
         points.push_back(p);
     }
 
-    // ground geometry within the area
-    std::vector<world_triangle> triangles;
-    gather_ground_triangles(bmin, bmax, m_fill_models_as_ground, terrain_model_radius, triangles);
-    triangle_grid const ground(std::move(triangles), bmin, bmax);
-    auto const terrains = active_terrains();
-
-    auto const rotation_mode = ui()->rot_mode();
-    auto const fixed_rotation_value = ui()->rot_val();
-
-    std::vector<TAnimModel *> created;
-    created.reserve(points.size());
+    // a template of the package for each point
+    std::vector<std::string const *> templates;
+    templates.reserve(points.size());
+    for (std::size_t index = 0; index < points.size(); ++index)
+        templates.push_back(&package[package.size() > 1 ? std::min(package.size() - 1, static_cast<std::size_t>(LocalRandom(0.0, static_cast<double>(package.size())))) : 0]);
     std::size_t unsupported = 0;
-    for (auto const &p : points)
-    {
-        // reference height: the outline points, weighted by inverse squared distance
-        double weights = 0.0, reference = 0.0;
-        for (auto const &v : m_fill_points)
-        {
-            double const w = 1.0 / std::max(1e-6, glm::length2(glm::dvec2(v.x, v.z) - p));
-            weights += w;
-            reference += w * v.y;
-        }
-        reference /= weights;
-        double const ceiling = reference + height_tolerance;
-
-        double y = -std::numeric_limits<double>::max();
-        bool found = ground.height_at(p.x, p.y, ceiling, y);
-        for (editor_terrain *terrain : terrains)
-        {
-            if (!terrain->contains(p.x, p.y))
-                continue;
-            double const h = terrain->height_at(p.x, p.y);
-            if (h <= ceiling && (!found || h > y))
-            {
-                y = h;
-                found = true;
-            }
-        }
-        if (!found)
-        {
-            y = reference;
-            ++unsupported;
-        }
-
-        glm::dvec3 const location(p.x, y, p.y);
-        if (!simulation::Region->point_inside(location))
-            continue;
-
-        auto const &src = package[package.size() > 1 ? std::min(package.size() - 1, static_cast<std::size_t>(LocalRandom(0.0, static_cast<double>(package.size())))) : 0];
-        // NOTE: no names here either, same as with the brush
-        TAnimModel *cloned = simulation::State.create_model(src, std::string{}, location);
-        if (!cloned)
-            continue;
-        apply_variation_for_new_node(cloned, rotation_mode, fixed_rotation_value);
-        created.push_back(cloned);
-    }
+    auto const created{plant_on_ground(points, templates, null_handle, unsupported)};
 
     // the whole fill is one step of the history: Ctrl+Z takes all of it back, the outline stays for another try
     record_added(created);
@@ -4986,6 +5013,26 @@ void editor_mode::render_area_fill()
         m_fill_points.clear();
 
     ImGui::Separator();
+
+    // what's planted: models of a set all over the outline, or the vegetation where BDOT10k has it (experimental)
+    if (EditorSettings.experimental())
+    {
+        int source{m_fill_bdot ? 1 : 0};
+        ImGui::RadioButton(STR_C("The whole outline"), &source, 0);
+        ImGui::SameLine();
+        ImGui::RadioButton(STR_C("Vegetation of the geoportal"), &source, 1);
+        ImGui::SameLine();
+        ImGui::TextDisabled("%s", STR_C("exp."));
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s", STR_C("An experimental function: it can be turned off in the settings of the editor"));
+        m_fill_bdot = source == 1;
+        if (m_fill_bdot)
+        {
+            render_vegetation_fill();
+            return;
+        }
+        ImGui::Separator();
+    }
 
     // model package: a hand-assembled list, a user-defined set or a node bank group
     auto &bank = ui()->nodebank();

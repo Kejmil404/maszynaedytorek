@@ -163,6 +163,8 @@ class nodebank_panel : public ui_panel
 	void open_sets_window(int const Setid = 0);
 	// content drawn in the window of the node bank in its place, with its own title (a field of work of the editor uses the window
 	// for its own browser); none: the node bank
+	// the templates of the node bank whose model or texture has any of the words in its path, small letters
+	std::vector<std::string const *> matching(std::vector<std::string_view> const &Words) const;
 	// the filter of the selection in the surroundings, in the options of the tool, and whether it lets the node be selected
 	void render_select_filter();
 	bool selectable(scene::basic_node const &Node);

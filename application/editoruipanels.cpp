@@ -1647,6 +1647,20 @@ std::string template_model(std::string const &Template)
 }
 } // namespace
 
+std::vector<std::string const *> nodebank_panel::matching(std::vector<std::string_view> const &Words) const
+{
+	std::vector<std::string const *> result;
+	for (auto const &entry : m_nodebank)
+	{
+		if (entry.second == nullptr || entry.second->empty() || entry.second->starts_with(editor_includes::directive_mark))
+			continue;
+		auto const label{ToLower(generate_node_label(*entry.second))};
+		if (std::ranges::any_of(Words, [&label](std::string_view const Word) { return label.find(Word) != std::string::npos; }))
+			result.push_back(entry.second.get());
+	}
+	return result;
+}
+
 void nodebank_panel::index_model_groups()
 {
 	if (m_modelgroupsmade && m_modelgroupsbank == m_nodebank.size())
