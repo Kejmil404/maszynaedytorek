@@ -84,6 +84,8 @@ public:
 	// Brightness (0..1): how much lighter than the default the panels are; Transparency (0..0.8): how much of what's under them
 	// shows through their grounds
 	static void imgui_colors(int const Palette, float const Brightness, float const Transparency);
+	// the shapes and the spacing of the elements: the editor's or the simulator's
+	static void imgui_shapes(bool Editor);
 
     // assign texturing hardware unit
     static void set_unit( GLint const Textureunit ) { m_textureunit = GL_TEXTURE0 + Textureunit; }

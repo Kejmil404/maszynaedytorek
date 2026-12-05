@@ -1132,9 +1132,14 @@ class editor_mode : public application_mode, private editor_track::observer, pri
 		float y{0.0f};
 		double opened{0.0}; // the time of the ui it was opened at
 		int hovered{-1}; // the tool in the direction of the cursor
+		int key{0}; // the key it was opened with and is held, through the shortcuts
 	};
 	tool_wheel m_toolwheel;
 	void render_tool_wheel();
+	// opens the wheel at the cursor; Held: while a key is down, let go over a tool to choose it
+	void open_tool_wheel(bool Held);
+	ImVec2 m_middle_press{0.0f, 0.0f}; // where and when the middle button went down: a short click of it opens the wheel
+	double m_middle_time{0.0};
 	void tool_wheel_pick();
 	bool tool_wheel_key(int Key, int Action, bool AnyModifier);
 	bool tool_wheel_click(int Button, int Action);
@@ -1539,6 +1544,9 @@ class editor_mode : public application_mode, private editor_track::observer, pri
 	void render_workspaces();
 	// the name of a field of work, as the column of them shows it
 	static char const *work_area_name(work_area Area);
+	// the orange dot of an experimental function: drawn at a place, or raised after the item before as a superscript
+	static void experimental_dot(ImDrawList *List, ImVec2 const &Centre);
+	static void experimental_mark();
 	bool m_gizmo_enabled{true};                                  // master switch for the in-viewport gizmo
 	bool m_track_gizmo_on{false};                                // the gizmo in the tracks: off until Q, W or E, so a track isn't moved by chance
 	bool gizmo_shown() const;                                    // the switch of the field of work in use

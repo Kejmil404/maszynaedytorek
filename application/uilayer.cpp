@@ -232,11 +232,12 @@ void ui_layer::imgui_colors(int const Palette, float const Brightness, float con
 	auto const editor{known != 0};
 	// the panels can be made lighter (the settings of the editor); the text stays as it is, light on them
 	auto const light{std::clamp(Brightness, 0.0f, 1.0f) * 0.35f};
-	int const panel{lightened(editor ? 0x1f2226 : 0x1e2327, light)}; // window background
-	int const base{lightened(editor ? 0x1b1d21 : 0x15171b, light)}; // darker background, between panels
-	int const header{lightened(editor ? 0x2c3036 : 0x2a3036, light)}; // section headers, hovered items
-	int const border{lightened(editor ? 0x3a3f47 : 0x3a424a, light)};
-	int const field{lightened(editor ? 0x15171a : 0x121517, light)}; // input fields, combos
+	// the editor on graphite, darker and calmer, the simulator as the starter
+	int const panel{lightened(editor ? 0x17191d : 0x1e2327, light)}; // window background
+	int const base{lightened(editor ? 0x111316 : 0x15171b, light)}; // darker background, between panels
+	int const header{lightened(editor ? 0x262a30 : 0x2a3036, light)}; // section headers, hovered items
+	int const border{lightened(editor ? 0x2e333a : 0x3a424a, light)};
+	int const field{lightened(editor ? 0x0f1114 : 0x121517, light)}; // input fields, combos
 	int const accent{accents[known].accent}; // selection, active elements
 	int const accentbright{accents[known].bright}; // marks: checkmarks, active tab underline
 	int const accentdim{accents[known].dim};
@@ -298,15 +299,38 @@ void ui_layer::imgui_colors(int const Palette, float const Brightness, float con
 	// where a dragged window would be docked, and an empty dock node
 	colors[ImGuiCol_DockingPreview] = rgb(accentbright, 0.70f);
 	colors[ImGuiCol_DockingEmptyBg] = rgb(base);
+	imgui_shapes(editor);
 	// the panels see-through as the settings of the editor say: their grounds only, the text and the controls stay as they are
 	if (auto const kept{1.0f - std::clamp(Transparency, 0.0f, 0.8f)}; kept < 1.0f)
 		for (auto const which : {ImGuiCol_WindowBg, ImGuiCol_PopupBg, ImGuiCol_TitleBg, ImGuiCol_TitleBgActive, ImGuiCol_TitleBgCollapsed, ImGuiCol_MenuBarBg, ImGuiCol_DockingEmptyBg})
 			colors[which].w *= kept;
 }
 
+void ui_layer::imgui_shapes(bool const Editor)
+{
+	// the editor rounded and roomier, its fields without borders; the simulator flat and square, with thin borders
+	auto &style = ImGui::GetStyle();
+	auto const scale{Global.ui_scale};
+	auto const rounded = [Editor, scale](float const Radius) { return Editor ? Radius * scale : 0.0f; };
+	style.WindowRounding = rounded(8.0f);
+	style.ChildRounding = rounded(6.0f);
+	style.FrameRounding = rounded(6.0f);
+	style.PopupRounding = rounded(8.0f);
+	style.ScrollbarRounding = rounded(8.0f);
+	style.GrabRounding = rounded(6.0f);
+	style.TabRounding = rounded(6.0f);
+	style.FrameBorderSize = Editor ? 0.0f : 1.0f;
+	style.WindowPadding = Editor ? ImVec2(10.0f * scale, 10.0f * scale) : ImVec2(8.0f * scale, 8.0f * scale);
+	style.FramePadding = Editor ? ImVec2(8.0f * scale, 5.0f * scale) : ImVec2(4.0f * scale, 3.0f * scale);
+	style.ItemSpacing = Editor ? ImVec2(8.0f * scale, 6.0f * scale) : ImVec2(8.0f * scale, 4.0f * scale);
+	style.ItemInnerSpacing = Editor ? ImVec2(6.0f * scale, 4.0f * scale) : ImVec2(4.0f * scale, 4.0f * scale);
+	style.ScrollbarSize = (Editor ? 12.0f : 14.0f) * scale;
+	style.GrabMinSize = (Editor ? 12.0f : 10.0f) * scale;
+	style.SeparatorTextBorderSize = (Editor ? 1.0f : 3.0f) * scale;
+}
+
 void ui_layer::imgui_style()
 {
-	imgui_colors(0, 0.0f, 0.0f);
 
 	// flat, square elements with thin borders
 	auto &style = ImGui::GetStyle();
@@ -324,6 +348,8 @@ void ui_layer::imgui_style()
 	style.TabBorderSize = 0.0f;
 
 	style.ScaleAllSizes(Global.ui_scale);
+	// the colours, and the shapes set at the scale already, after the sizes are scaled
+	imgui_colors(0, 0.0f, 0.0f);
 }
 
 bool ui_layer::init(GLFWwindow *Window)

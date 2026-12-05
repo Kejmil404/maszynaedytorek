@@ -15606,3 +15606,6 @@ msgstr "Kółko narzędzi przy kursorze: puść klawisz nad narzędziem albo stu
 
 msgid "Area filled with %s; the outline stays for another try, Ctrl+Z takes the fill back"
 msgstr "Obszar wypełniony materiałem %s; obrys zostaje do kolejnej próby, Ctrl+Z cofa wypełnienie"
+
+msgid "The wheel of the tools at the cursor: click a tool; MMB dragged pans the view"
+msgstr "Kółko narzędzi przy kursorze: kliknij narzędzie; przeciągnięcie ŚPM przesuwa widok"

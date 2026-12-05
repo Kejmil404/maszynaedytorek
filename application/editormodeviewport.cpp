@@ -713,6 +713,23 @@ void editor_mode::render_tool_wheel()
 	}
 }
 
+void editor_mode::open_tool_wheel(bool const Held)
+{
+	// opened again while it's open: it closes
+	if (m_toolwheel.open)
+	{
+		m_toolwheel.open = false;
+		return;
+	}
+	auto const &mouse{ImGui::GetIO().MousePos};
+	m_toolwheel.open = true;
+	m_toolwheel.held = Held;
+	m_toolwheel.x = mouse.x;
+	m_toolwheel.y = mouse.y;
+	m_toolwheel.opened = ImGui::GetTime();
+	m_toolwheel.hovered = -1;
+}
+
 void editor_mode::tool_wheel_pick()
 {
 	std::vector<tool_button> all;
@@ -732,26 +749,10 @@ bool editor_mode::tool_wheel_key(int const Key, int const Action, bool const Any
 		m_toolwheel.open = false;
 		return true;
 	}
-	if (Key != GLFW_KEY_GRAVE_ACCENT || AnyModifier || ImGui::GetIO().WantTextInput)
+	// a key the wheel was opened with, through the shortcuts, chooses the tool it's let go over
+	if (AnyModifier || ImGui::GetIO().WantTextInput || false == m_toolwheel.held || Key != m_toolwheel.key)
 		return false;
-	if (Action == GLFW_PRESS)
-	{
-		// pressed again while it's open: it closes
-		if (m_toolwheel.open)
-		{
-			m_toolwheel.open = false;
-			return true;
-		}
-		auto const &mouse{ImGui::GetIO().MousePos};
-		m_toolwheel.open = true;
-		m_toolwheel.held = true;
-		m_toolwheel.x = mouse.x;
-		m_toolwheel.y = mouse.y;
-		m_toolwheel.opened = ImGui::GetTime();
-		m_toolwheel.hovered = -1;
-		return true;
-	}
-	if (Action == GLFW_RELEASE && m_toolwheel.held)
+	if (Action == GLFW_RELEASE)
 	{
 		// let go over a tool: it's chosen. a short tap leaves the wheel open for a click, a long hold let go in the middle closes it
 		m_toolwheel.held = false;

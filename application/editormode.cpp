@@ -5021,10 +5021,7 @@ void editor_mode::render_area_fill()
         ImGui::RadioButton(STR_C("The whole outline"), &source, 0);
         ImGui::SameLine();
         ImGui::RadioButton(STR_C("Vegetation of the geoportal"), &source, 1);
-        ImGui::SameLine();
-        ImGui::TextDisabled("%s", STR_C("exp."));
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("%s", STR_C("An experimental function: it can be turned off in the settings of the editor"));
+        experimental_mark();
         m_fill_bdot = source == 1;
         if (m_fill_bdot)
         {
@@ -5547,14 +5544,13 @@ void editor_mode::render_workspaces()
 	auto const width{ImGui::GetWindowWidth()};
 	auto const iconside{editor_icons::size()};
 	auto const fontsize{ImGui::GetFontSize()};
-	auto const marksize_font{fontsize * 0.8f};
 	auto const padding{fontsize * 0.45f};
 	auto const accent{std::max(3.0f, std::round(fontsize * 0.22f))};
 	ImGui::SetCursorScreenPos(ImVec2(ImGui::GetWindowPos().x, ImGui::GetWindowPos().y + padding));
 	for (auto const &entry : areas)
 	{
 		auto const experimental{entry.which == work_area::events || entry.which == work_area::cables};
-		auto const height{padding * 2.0f + iconside + fontsize * 1.2f + (experimental ? marksize_font : 0.0f)};
+		auto const height{padding * 2.0f + iconside + fontsize * 1.2f};
 		auto const position{ImGui::GetCursorScreenPos()};
 		ImGui::PushID(static_cast<int>(entry.which));
 		if (ImGui::InvisibleButton("##area", ImVec2(width, height)))
@@ -5573,15 +5569,27 @@ void editor_mode::render_workspaces()
 		auto const text{ImGui::CalcTextSize(entry.label)};
 		list->AddText(ImVec2(std::round(middle - text.x * 0.5f), position.y + padding + iconside + fontsize * 0.15f), color, entry.label);
 		if (experimental)
-		{
-			// a mark as quiet as the name of a disabled item: the field of work is there because the experimental functions are on
-			auto const mark{STR_C("exp.")};
-			auto const marksize{ImGui::GetFont()->CalcTextSizeA(marksize_font, FLT_MAX, 0.0f, mark)};
-			list->AddText(ImGui::GetFont(), marksize_font, ImVec2(std::round(middle - marksize.x * 0.5f), position.y + padding + iconside + fontsize * 1.25f), ImGui::GetColorU32(ImGuiCol_TextDisabled), mark);
-		}
+			experimental_dot(list, ImVec2(middle + iconside * 0.62f, position.y + padding + iconside * 0.05f));
 		if (hovered)
 			ImGui::SetTooltip("%s  [%s]", entry.tooltip, keys[static_cast<int>(entry.which)]);
 	}
+}
+
+void editor_mode::experimental_dot(ImDrawList *List, ImVec2 const &Centre)
+{
+	// orange whatever the palette, as the experimental functions are marked all over the editor
+	List->AddCircleFilled(Centre, std::max(2.5f, ImGui::GetFontSize() * 0.2f), IM_COL32(255, 159, 67, 255));
+}
+
+void editor_mode::experimental_mark()
+{
+	// a dot raised by the item before, as a superscript, explained when hovered
+	auto const low{ImGui::GetItemRectMin()};
+	auto const high{ImGui::GetItemRectMax()};
+	auto const radius{std::max(2.5f, ImGui::GetFontSize() * 0.2f)};
+	experimental_dot(ImGui::GetWindowDrawList(), ImVec2(high.x + radius * 2.0f, low.y + radius * 1.5f));
+	if (ImGui::IsMouseHoveringRect(low, ImVec2(high.x + radius * 4.0f, high.y)))
+		ImGui::SetTooltip("%s", STR_C("An experimental function: it can be turned off in the settings of the editor"));
 }
 
 char const *editor_mode::work_area_name(work_area const Area)
@@ -6605,7 +6613,7 @@ void editor_mode::render_shortcuts_window()
 	      {"Ctrl+Shift+F11", "Export scenery dump"},
 	      {"F11", "Leave the editor"},
 	      {"F10", "Quit the simulator"}}},
-	    {"Fields of work", {{"F2", "Surroundings"}, {"F3", "Tracks"}, {"F4", "Roads"}, {"F5", "Terrain"}, {"`", "The wheel of the tools at the cursor: let go over a tool, or tap and click"}}},
+	    {"Fields of work", {{"F2", "Surroundings"}, {"F3", "Tracks"}, {"F4", "Roads"}, {"F5", "Terrain"}, {"MMB click", "The wheel of the tools at the cursor: click a tool; MMB dragged pans the view"}}},
 	    {"Camera",
 	     {{"RMB held, mouse", "Look around"},
 	      {"RMB held, W S A D", "Fly forwards, back, left, right (arrows in the legacy scheme)"},
@@ -8649,6 +8657,19 @@ void editor_mode::on_mouse_button(int const Button, int const Action, int const 
     }
     else if (Button == GLFW_MOUSE_BUTTON_MIDDLE)
     {
+        // a short click of the middle button, the mouse kept still, opens the wheel of the tools; dragging pans the view as before
+        if (is_press(Action))
+        {
+            m_middle_press = ImGui::GetIO().MousePos;
+            m_middle_time = ImGui::GetTime();
+        }
+        else if (is_release(Action))
+        {
+            auto const &mouse{ImGui::GetIO().MousePos};
+            auto const moved{std::hypot(mouse.x - m_middle_press.x, mouse.y - m_middle_press.y)};
+            if (moved < 5.0f * Global.ui_scale && ImGui::GetTime() - m_middle_time < 0.35)
+                open_tool_wheel(false);
+        }
         if (is_press(Action))
         {
             m_ortho_pan = true;
