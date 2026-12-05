@@ -12,6 +12,7 @@ http://mozilla.org/MPL/2.0/.
 
 #include "stdafx.h"
 #include "application/editormode.h"
+#include "application/editortoolbutton.h"
 #include "application/editoruilayer.h"
 #include "application/editormodeshared.h"
 #include "editor/editorFormat.hpp"
@@ -28,19 +29,6 @@ http://mozilla.org/MPL/2.0/.
 #include <functional>
 #include <numbers>
 #include <vector>
-
-struct editor_tool_button
-{
-	editor_icons::icon picture; // icon::count if it has none: then it's only in the toolbar, as its name
-	char const *label;
-	char const *key; // nullptr if there's none
-	char const *tooltip; // nullptr if the label says enough
-	bool chosen;
-	std::function<void()> action;
-	bool group{false}; // a gap before it, it starts another group
-	bool enabled{true};
-	ImU32 accent{0}; // the colour of the family of the tool, 0 if it has none
-};
 
 namespace
 {
@@ -129,6 +117,7 @@ void icon_button(tool_button const &Button, ImVec2 const &Position, int const Id
 void editor_mode::render_viewport_overlays()
 {
 	render_tool_wheel();
+	render_command_search();
 	auto const width{editor_ui::view_max().x - editor_ui::view_min().x};
 	auto const height{editor_ui::view_max().y - editor_ui::view_min().y};
 	// a view squeezed between the docks has no room for them
@@ -140,7 +129,12 @@ void editor_mode::render_viewport_overlays()
 
 void editor_mode::work_area_tools(std::vector<tool_button> &Buttons)
 {
-	switch (current_work_area())
+	work_area_tools(Buttons, current_work_area());
+}
+
+void editor_mode::work_area_tools(std::vector<tool_button> &Buttons, work_area const Area)
+{
+	switch (Area)
 	{
 	case work_area::surroundings:
 	{

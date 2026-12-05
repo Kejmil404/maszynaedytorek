@@ -58,6 +58,7 @@ http://mozilla.org/MPL/2.0/.
 #include <tuple>
 #include <chrono>
 #include <functional>
+#include <unordered_map>
 #include <future>
 #include <memory>
 #include <optional>
@@ -219,6 +220,27 @@ struct editor_mode_model_lights
 
 // the state of the area fill with the vegetation of BDOT10k, see editormodevegetation.cpp
 struct editor_mode_vegetation;
+
+// a key with its modifiers (glfw), as a shortcut
+struct editor_mode_chord
+{
+	int key{0};
+	int mods{0}; // shift, control, alt
+	bool operator==(editor_mode_chord const &) const = default;
+	bool empty() const { return key == 0; }
+};
+
+// something the editor does which a shortcut can be set for, and the search of the commands finds: one the editor has a key of
+// its own for (native: a shortcut set for it hands that key on), or one which runs a function
+struct editor_mode_action
+{
+	std::string id; // kept with the shortcut in the settings
+	std::string name;
+	std::string group;
+	editor_mode_chord standard; // the key it has with no shortcut set; none for many
+	bool native{false};
+	std::function<void()> run;
+};
 
 class editor_mode : public application_mode, private editor_track::observer, private editor_services
 {
@@ -1143,6 +1165,25 @@ class editor_mode : public application_mode, private editor_track::observer, pri
 	void tool_wheel_pick();
 	bool tool_wheel_key(int Key, int Action, bool AnyModifier);
 	bool tool_wheel_click(int Button, int Action);
+	// the shortcuts: the actions, the key they're on now, keys handed on to what the editor does with them, the shortcut being set
+	std::vector<editor_mode_action> const &editor_actions();
+	static editor_mode_chord bound(editor_mode_action const &Action);
+	static std::string chord_name(editor_mode_chord const &Chord);
+	bool shortcut_key(int Key, int Action, int Mods);
+	void hand_key(editor_mode_chord const &Chord, int Action);
+	void run_action(editor_mode_action const &Action);
+	void render_shortcut_settings();
+	void render_command_search();
+	std::vector<editor_mode_action> m_actions;
+	int m_actions_frame{-1}; // the frame the actions were listed in
+	std::unordered_map<int, editor_mode_chord> m_handed; // keys down handed on as other keys, for their release
+	bool m_handing{false}; // a key handed on is going through on_key: not looked up again
+	std::string m_capturing; // the id of the action whose shortcut the next key sets
+	std::array<char, 64> m_shortcut_filter{};
+	bool m_search_open{false}; // the search of the commands, Ctrl+K
+	bool m_search_focus{false};
+	std::array<char, 128> m_search_text{};
+	int m_search_index{0};
 	// what the row of the toolbar holds, written at its left end: the fields of work, the tools
 	static void render_toolbar_caption(char const *Text);
 	void render_viewport_gizmo();
@@ -1544,6 +1585,8 @@ class editor_mode : public application_mode, private editor_track::observer, pri
 	void render_workspaces();
 	// the name of a field of work, as the column of them shows it
 	static char const *work_area_name(work_area Area);
+	// the tools of a field of work, the current one or another; their actions do what they do in the current one
+	void work_area_tools(std::vector<editor_tool_button> &Buttons, work_area Area);
 	// the orange dot of an experimental function: drawn at a place, or raised after the item before as a superscript
 	static void experimental_dot(ImDrawList *List, ImVec2 const &Centre);
 	static void experimental_mark();

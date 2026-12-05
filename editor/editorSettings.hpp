@@ -101,6 +101,8 @@ public:
 	// the scenery saved by itself every so many minutes while it has changes not saved; off unless turned on
 	// the filter of the selection in the surroundings: on, the groups of the node bank whose models are left out, and whether the
 	// models outside of the node bank and the nodes other than models get selected
+	// the shortcuts set by the user: the id of an action, the key and the modifiers of glfw; a key 0 takes the default one away
+	std::map<std::string, std::pair<int, int>> &bindings() { return m_bindings; }
 	placement_variation &variation() { return m_variation; }
 	placement_variation const &variation() const { return m_variation; }
 	bool select_filter() const { return m_select_filter; }
@@ -176,6 +178,7 @@ private:
 	float m_panel_transparency{0.0f};
 	bool m_experimental{false};
 	placement_variation m_variation;
+	std::map<std::string, std::pair<int, int>> m_bindings;
 	bool m_select_filter{false};
 	std::set<std::string> m_select_filter_off;
 	bool m_select_filter_unbanked{true};

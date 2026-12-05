@@ -159,6 +159,14 @@ bool editorSettings::load()
 			parse(value, m_panel_transparency);
 		else if (key == "experimental")
 			parse(value, m_experimental);
+		else if (key == "bind")
+		{
+			// the id, then the key and the modifiers
+			int code{0};
+			int mods{0};
+			if (stream >> code >> mods)
+				m_bindings[value] = {code, mods};
+		}
 		else if (key == "vary_yaw_min")
 			parse(value, m_variation.yaw_min);
 		else if (key == "vary_yaw_max")
@@ -299,6 +307,8 @@ bool editorSettings::save()
 	stream << "panel_brightness " << m_panel_brightness << "\n";
 	stream << "panel_transparency " << m_panel_transparency << "\n";
 	stream << "experimental " << (m_experimental ? 1 : 0) << "\n";
+	for (auto const &[id, chord] : m_bindings)
+		stream << "bind " << id << ' ' << chord.first << ' ' << chord.second << "\n";
 	stream << "vary_yaw_min " << m_variation.yaw_min << "\n";
 	stream << "vary_yaw_max " << m_variation.yaw_max << "\n";
 	stream << "vary_tilt " << m_variation.tilt << "\n";

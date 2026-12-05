@@ -265,6 +265,7 @@ set(SOURCES
 "application/editormodelights.cpp"
 "application/editormodecables.cpp"
 "application/editormodevegetation.cpp"
+"application/editormodekeys.cpp"
 "application/editormodeselftest.cpp"
 "application/editormodeselftestscene.cpp"
 "application/editormodeselftestsleepers.cpp"

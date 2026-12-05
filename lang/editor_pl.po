@@ -15609,3 +15609,78 @@ msgstr "Obszar wypełniony materiałem %s; obrys zostaje do kolejnej próby, Ctr
 
 msgid "The wheel of the tools at the cursor: click a tool; MMB dragged pans the view"
 msgstr "Kółko narzędzi przy kursorze: kliknij narzędzie; przeciągnięcie ŚPM przesuwa widok"
+
+msgid "A tool, a field of work, a command..."
+msgstr "Narzędzie, tryb pracy, polecenie..."
+
+msgid "Action"
+msgstr "Akcja"
+
+msgid "Back to the default: %s"
+msgstr "Przywróć domyślny: %s"
+
+msgid "Bend the model along the track"
+msgstr "Wygnij model wzdłuż toru"
+
+msgid "Click a shortcut and press the key for it; Backspace takes it away, Esc leaves it"
+msgstr "Kliknij skrót i naciśnij klawisz; Backspace go usuwa, Esc zostawia bez zmian"
+
+msgid "Default shortcuts for all"
+msgstr "Domyślne skróty dla wszystkich"
+
+msgid "Editing"
+msgstr "Edycja"
+
+msgid "Find an action..."
+msgstr "Znajdź akcję..."
+
+msgid "Gizmo: local space"
+msgstr "Gizmo: układ lokalny"
+
+msgid "Gizmo: rotate"
+msgstr "Gizmo: obrót"
+
+msgid "Gizmo: scale"
+msgstr "Gizmo: skala"
+
+msgid "Gizmo: translate"
+msgstr "Gizmo: przesunięcie"
+
+msgid "Group the selected"
+msgstr "Zgrupuj zaznaczone"
+
+msgid "Press a key..."
+msgstr "Naciśnij klawisz..."
+
+msgid "Ride along the track under the cursor"
+msgstr "Jazda po torze pod kursorem"
+
+msgid "Search the commands"
+msgstr "Szukaj poleceń"
+
+msgid "Shortcut"
+msgstr "Skrót"
+
+msgid "Shortcuts"
+msgstr "Skróty"
+
+msgid "Split the track or the road at the cursor"
+msgstr "Podziel tor lub drogę pod kursorem"
+
+msgid "The wheel of the tools at the cursor"
+msgstr "Kółko narzędzi przy kursorze"
+
+msgid "Tool %d of the field of work"
+msgstr "Narzędzie %d trybu pracy"
+
+msgid "Tools, by their place in the toolbar"
+msgstr "Narzędzia według miejsca na pasku"
+
+msgid "Tools: %s"
+msgstr "Narzędzia: %s"
+
+msgid "View and camera"
+msgstr "Widok i kamera"
+
+msgid "and %zu more"
+msgstr "i jeszcze %zu"

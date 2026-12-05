@@ -1932,6 +1932,11 @@ void editor_mode::render_settings()
             ImGui::EndDisabled();
             ImGui::EndTabItem();
         }
+        if (ImGui::BeginTabItem(STR_C("Shortcuts")))
+        {
+            render_shortcut_settings();
+            ImGui::EndTabItem();
+        }
         ImGui::EndTabBar();
     }
 
@@ -7851,6 +7856,10 @@ void editor_mode::on_key(int const Key, int const Scancode, int const Action, in
         if (Key == GLFW_KEY_LEFT_ALT || Key == GLFW_KEY_RIGHT_ALT)
             input::key_alt = false;
     }
+
+    // the shortcuts set: a key handed on as the one the editor has, an action run, a key moved away doing nothing
+    if (shortcut_key(Key, Action, Mods))
+        return;
 
     // first give UI a chance to handle the key
     if (!anyModifier && m_userinterface->on_key(Key, Action))
