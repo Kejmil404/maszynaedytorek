@@ -15603,3 +15603,6 @@ msgstr "wykryty z położenia"
 
 msgid "The wheel of the tools at the cursor: let go over a tool, or tap and click"
 msgstr "Kółko narzędzi przy kursorze: puść klawisz nad narzędziem albo stuknij i kliknij"
+
+msgid "Area filled with %s; the outline stays for another try, Ctrl+Z takes the fill back"
+msgstr "Obszar wypełniony materiałem %s; obrys zostaje do kolejnej próby, Ctrl+Z cofa wypełnienie"
