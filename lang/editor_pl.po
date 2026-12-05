@@ -15600,3 +15600,6 @@ msgstr "eksp."
 
 msgid "found by the place"
 msgstr "wykryty z położenia"
+
+msgid "Area filled with %s; the outline stays for another try, Ctrl+Z takes the fill back"
+msgstr "Obszar wypełniony materiałem %s; obrys zostaje do kolejnej próby, Ctrl+Z cofa wypełnienie"

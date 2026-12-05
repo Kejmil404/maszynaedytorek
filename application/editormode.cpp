@@ -3861,9 +3861,9 @@ void editor_mode::fill_terrain_area()
         outline.emplace_back(point.x, point.z);
     m_streamer.protect(m_terrain_protected);
     auto const filled = m_streamer.fill(outline, m_paint_feather, layer);
-    m_terrain_status = filled ? format(STR_C("Area filled with %s"), chosen.material.c_str()) : std::string(STR_C("Nothing filled: no chunk under the outline, or no room for another material"));
-    if (filled)
-        m_paint_outline.clear();
+    // the outline stays: Ctrl+Z, another material or blur, and the same area is filled again
+    m_terrain_status = filled ? format(STR_C("Area filled with %s; the outline stays for another try, Ctrl+Z takes the fill back"), chosen.material.c_str())
+                              : std::string(STR_C("Nothing filled: no chunk under the outline, or no room for another material"));
 }
 
 void editor_mode::remove_selected_chunks()
