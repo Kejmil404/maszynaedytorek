@@ -178,6 +178,10 @@ class nodebank_panel : public ui_panel
 		m_standin = std::move(Content);
 		m_standintitle = std::move(Title);
 	}
+	// the title of the content drawn in its place, empty with the node bank shown
+	std::string const &stand_in_title() const { return m_standin ? m_standintitle : m_noname; }
+	// the window of the model sets, toggled from the bottom bar
+	bool &sets_open() { return m_setsopen; }
 
 
   private:
@@ -219,6 +223,7 @@ class nodebank_panel : public ui_panel
 	// members:
 	std::function<void()> m_standin;
 	std::string m_standintitle;
+	std::string m_noname;
 	std::vector<std::pair<std::string, std::shared_ptr<std::string>>> m_nodebank;
 	char m_nodesearch[128];
 	std::shared_ptr<std::string> m_selectedtemplate;

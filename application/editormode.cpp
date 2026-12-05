@@ -558,7 +558,6 @@ editor_mode::editor_mode() {
 	ui()->set_fill_options([this]() { render_area_fill(); });
 	ui()->nodebank().scenery_selection([this]() { return selected_nodes(); });
 	ui()->set_gizmo_options([this]() { render_gizmo_options(); });
-	ui()->set_toolbar_options([this]() { render_toolbar(); });
 	ui()->set_workspace_bar([this]() { render_workspaces(); });
 	ui()->set_track_options([this]() { render_track_tool_options(); }, [this]() { render_track_selection(); });
 	ui()->set_workspace_options(editor_ui::workspace::roads, [this]() { render_road_tool_options(); }, [this]() { render_road_selection(); });
@@ -5578,6 +5577,87 @@ void editor_mode::render_workspaces()
 		if (hovered)
 			ImGui::SetTooltip("%s  [%s]", entry.tooltip, keys[static_cast<int>(entry.which)]);
 	}
+	render_drawer_rail();
+}
+
+namespace
+{
+
+// a window of the drawer at the left and the icon of the rail which opens it
+struct drawer_panel
+{
+	editor_icons::icon picture;
+	char const *label;
+	char const *window;
+	bool *open;
+};
+
+// the icon of a window of the drawer; returns: true when clicked
+bool drawer_button(drawer_panel const &Panel, ImVec2 const &Position, ImVec2 const &Size)
+{
+	auto *list{ImGui::GetWindowDrawList()};
+	ImGui::SetCursorScreenPos(Position);
+	ImGui::PushID(Panel.window);
+	auto const clicked{ImGui::InvisibleButton("##drawer", Size)};
+	ImGui::PopID();
+	auto const hovered{ImGui::IsItemHovered()};
+	auto const open{*Panel.open};
+	ImVec2 const end{Position.x + Size.x, Position.y + Size.y};
+	auto const inset{std::round(Size.x * 0.18f)};
+	auto const rounding{std::round(ImGui::GetFontSize() * 0.3f)};
+	if (open || hovered)
+		list->AddRectFilled(ImVec2(Position.x + inset, Position.y), ImVec2(end.x - inset, end.y), ImGui::GetColorU32(open ? ImGuiCol_Header : ImGuiCol_HeaderHovered), rounding);
+	auto const color{ImGui::GetColorU32(open || hovered ? ImGuiCol_Text : ImGuiCol_TextDisabled)};
+	editor_icons::draw(list, Panel.picture, ImVec2(Position.x + Size.x * 0.5f, Position.y + Size.y * 0.5f), color);
+	if (hovered)
+		ImGui::SetTooltip("%s", Panel.label);
+	return clicked;
+}
+
+} // namespace
+
+void editor_mode::render_drawer_rail()
+{
+	std::array<drawer_panel, 6> const panels{{
+	    {editor_icons::icon::panel_scene, STR_C("Scene"), "###scenetree", &ui()->scene_open()},
+	    {editor_icons::icon::panel_layers, STR_C("Layers"), "###Layers", &ui()->layers_open()},
+	    {editor_icons::icon::panel_includes, STR_C("Include database"), "###Include database", &ui()->includes_open()},
+	    {editor_icons::icon::panel_history, STR_C("Change History"), "###editorhistory", &m_change_history},
+	    {editor_icons::icon::panel_weather, STR_C("Weather and time"), "###environment", &m_environment_open},
+	    {editor_icons::icon::panel_settings, STR_C("Editor Settings"), "###editorsettings", &m_settings_open},
+	}};
+	auto const width{ImGui::GetWindowWidth()};
+	auto const fontsize{ImGui::GetFontSize()};
+	auto const padding{fontsize * 0.4f};
+	ImVec2 const size{width, editor_icons::size() + 2.0f * padding};
+	auto *list{ImGui::GetWindowDrawList()};
+	auto y{ImGui::GetCursorScreenPos().y + padding};
+	auto const left{ImGui::GetWindowPos().x};
+	list->AddLine(ImVec2(left + width * 0.25f, y), ImVec2(left + width * 0.75f, y), ImGui::GetColorU32(ImGuiCol_Separator));
+	y += padding;
+	// the settings at the bottom of the rail, the others under the fields of work
+	auto const bottom{ImGui::GetWindowPos().y + ImGui::GetWindowHeight() - size.y - padding};
+	for (std::size_t index = 0; index < panels.size(); ++index)
+	{
+		auto const &panel{panels[index]};
+		auto const last{index + 1 == panels.size()};
+		ImVec2 const position{left, last ? std::max(y, bottom) : y};
+		if (drawer_button(panel, position, size))
+		{
+			// one window of the drawer open at a time; a click on the open one puts it away
+			auto const was{*panel.open};
+			if (was)
+				*panel.open = false;
+			else
+			{
+				for (auto const &other : panels)
+					*other.open = false;
+				*panel.open = true;
+				ImGui::SetWindowFocus(panel.window);
+			}
+		}
+		y += size.y;
+	}
 }
 
 void editor_mode::experimental_dot(ImDrawList *List, ImVec2 const &Centre)
@@ -5614,12 +5694,6 @@ char const *editor_mode::work_area_name(work_area const Area)
 	default:
 		return STR_C("Surroundings");
 	}
-}
-
-void editor_mode::render_toolbar()
-{
-	// the modes of the gizmo and the top view are over the 3d view, see render_viewport_overlays()
-	render_toolbar_tools();
 }
 
 void editor_mode::render_edit_menu()
@@ -6636,7 +6710,7 @@ void editor_mode::render_shortcuts_window()
 	     {{"Q / W / E", "Translate / rotate / scale; in the tracks they bring the hidden gizmo out"},
 	      {"R", "Local space"},
 	      {"Ctrl held while dragging", "Snap to the step set in the gizmo settings"},
-	      {"Tool options, Gizmo, Off", "Hides the gizmo, so nothing moves by chance; in the tracks it is hidden until Q, W or E"}}},
+	      {"Properties, Gizmo, Off", "Hides the gizmo, so nothing moves by chance; in the tracks it is hidden until Q, W or E"}}},
 	    {"Surroundings",
 	     {{"1 2 3 4 5", "Select, insert, brush, area fill, copy to bank"},
 	      {"LMB", "Select a model, or place one in the insert and brush modes"},

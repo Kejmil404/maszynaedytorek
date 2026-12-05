@@ -70,6 +70,13 @@ enum class icon
 	// the field of work of the cables, a cable laid
 	work_cables,
 	cable,
+	// the panels of the drawer at the left: the scene, the layers, the includes, the history, the weather, the settings
+	panel_scene,
+	panel_layers,
+	panel_includes,
+	panel_history,
+	panel_weather,
+	panel_settings,
 	count
 };
 

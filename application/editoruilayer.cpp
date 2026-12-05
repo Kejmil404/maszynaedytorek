@@ -21,9 +21,12 @@ http://mozilla.org/MPL/2.0/.
 #include "imgui/imgui_internal.h"
 #include "editor/editorSettings.hpp"
 #include "editor/editorIcons.hpp"
+#include "editor/editorFormat.hpp"
 
+#include <array>
 #include <cstdio>
 #include <limits>
+#include <string>
 
 glm::vec2 editor_ui::m_viewmin{0.0f};
 glm::vec2 editor_ui::m_viewmax{0.0f};
@@ -49,7 +52,7 @@ void editor_ui::render_dockspace()
 	// windows of the editor are docked around the 3d view, which is left free in the middle
 	auto *viewport{ImGui::GetMainViewport()};
 	// the layout of the new interface under a name of its own: a layout saved before is set out anew once
-	auto const dockspace{ImGui::GetID("###editordockspace2")};
+	auto const dockspace{ImGui::GetID("###editordockspace3")};
 	m_dockspace = dockspace;
 	if (m_layoutreset || ImGui::DockBuilderGetNode(dockspace) == nullptr)
 	{
@@ -85,27 +88,23 @@ void editor_ui::build_default_layout(unsigned int const Dockspace)
 	// widths in pixels the windows need, as parts of the room there is
 	auto const width{std::max(viewport->WorkSize.x, 1.0f)};
 	auto const height{std::max(viewport->WorkSize.y, 1.0f)};
-	auto const left_width{std::min(360.0f * Global.ui_scale, width * 0.3f)};
+	auto const left_width{std::min(340.0f * Global.ui_scale, width * 0.28f)};
 	auto const right_width{std::min(460.0f * Global.ui_scale, width * 0.3f)};
 	auto const bottom_height{std::min(280.0f * Global.ui_scale, height * 0.35f)};
 	ImGuiID center{Dockspace};
 	auto const right{ImGui::DockBuilderSplitNode(center, ImGuiDir_Right, right_width / width, nullptr, &center)};
 	auto const left{ImGui::DockBuilderSplitNode(center, ImGuiDir_Left, left_width / (width - right_width), nullptr, &center)};
 	auto const bottom{ImGui::DockBuilderSplitNode(center, ImGuiDir_Down, bottom_height / height, nullptr, &center)};
-	// left: the settings of the tool in use, always in the same place. right: what's selected over the scenery, its layers and
-	// its tree; the other windows by the inspector
+	// left, by the rail of the fields of work: the drawer, its windows opened one at a time from the rail. right: what is set, the tool
+	// in use and what is selected. bottom: the node bank, and the model sets by its side, the models are dragged from the one to the other
 	// windows are found by the stable part of their names, after ###
-	ImGui::DockBuilderDockWindow("###tooloptions", left);
-	ImGuiID righttop{right};
-	auto const rightbottom{ImGui::DockBuilderSplitNode(righttop, ImGuiDir_Down, 0.4f, nullptr, &righttop)};
-	for (auto const *window : {"###inspector", "###editorsettings", "###Include database", "###orthophoto", "###environment"})
-		ImGui::DockBuilderDockWindow(window, righttop);
-	for (auto const *window : {"###Layers", "###scenetree", "###scenehierarchy"})
-		ImGui::DockBuilderDockWindow(window, rightbottom);
-	// bottom: the node bank, and the model sets by its side, the models are dragged from the one to the other
+	for (auto const *window : {"###scenetree", "###Layers", "###Include database", "###editorhistory", "###environment", "###editorsettings", "###scenehierarchy"})
+		ImGui::DockBuilderDockWindow(window, left);
+	for (auto const *window : {"###properties", "###orthophoto"})
+		ImGui::DockBuilderDockWindow(window, right);
 	ImGuiID bottomleft{bottom};
 	auto const bottomright{ImGui::DockBuilderSplitNode(bottomleft, ImGuiDir_Right, 0.45f, nullptr, &bottomleft)};
-	for (auto const *window : {"###Node bank", "###profilestrip", "###trackanalysis", "###structuregauge", "###editorhistory"})
+	for (auto const *window : {"###Node bank", "###profilestrip", "###trackanalysis", "###structuregauge"})
 		ImGui::DockBuilderDockWindow(window, bottomleft);
 	ImGui::DockBuilderDockWindow("###modelsets", bottomright);
 	ImGui::DockBuilderFinish(Dockspace);
@@ -625,25 +624,15 @@ void editor_ui::render_()
 		ImGui::End();
 		ImGui::PopStyleVar(2);
 	}
-	// toolbar under them: the tools of the field of work, as buttons with their icons, high enough for them.
-	// the buttons are laid out by hand, the padding is given back for their tooltips
-	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-	ImGui::PushStyleColor(ImGuiCol_WindowBg, ImGui::GetStyleColorVec4(ImGuiCol_MenuBarBg));
-	auto const toolbarheight{std::max(ImGui::GetFrameHeight(), editor_icons::size() + 12.0f * std::max(1.0f, Global.ui_scale))};
-	auto const toolbar{ImGui::BeginViewportSideBar("##editortoolbar", viewport, ImGuiDir_Up, toolbarheight, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollWithMouse)};
-	ImGui::PopStyleColor();
-	ImGui::PopStyleVar();
-	if (toolbar && m_toolbaroptions)
-		m_toolbaroptions();
-	ImGui::End();
-	render_tool_options();
-	render_inspector();
+	// the tools of the field of work are in a pill over the 3d view, drawn by the editor mode with its overlays
+	render_properties();
 	render_scene();
 	// status bar: the outcome of the last operation, and the selected node
 	if (ImGui::BeginViewportSideBar("##editorstatusbar", viewport, ImGuiDir_Down, ImGui::GetFrameHeight(), flags))
 	{
 		if (ImGui::BeginMenuBar())
 		{
+			render_bottom_tabs();
 			if (false == m_layerspanel.status.empty())
 			{
 				if (m_layerspanel.status_error)
@@ -746,126 +735,134 @@ void editor_ui::render_mode_options(nodebank_panel::edit_mode const Mode)
 	}
 }
 
-void editor_ui::render_tool_options()
+char const *editor_ui::tool_name()
 {
-	if (false == m_tooloptionsopen)
-		return;
-	ImGui::SetNextWindowSize(ImVec2S(400, 300), ImGuiCond_FirstUseEver);
 	auto const current{mode()};
-	auto const active{m_workspace == workspace::terrain || m_workspace == workspace::events || m_workspace == workspace::cables || (m_workspace == workspace::roads && current != nodebank_panel::TRACK) ? m_workspace : workspace::none};
-	// a change of the mode brings the window forward, in case it shares its dock with another one
-	auto const shown{active != workspace::none ? 100 + static_cast<int>(active) : static_cast<int>(current)};
+	switch (m_workspace)
+	{
+	case workspace::terrain:
+		return STR_C("Terrain");
+	case workspace::events:
+		return STR_C("Events");
+	case workspace::cables:
+		return STR_C("Cables");
+	case workspace::roads:
+		if (current != nodebank_panel::TRACK)
+			return STR_C("Roads");
+		break;
+	default:
+		break;
+	}
+	switch (current)
+	{
+	case nodebank_panel::ADD:
+		return STR_C("Insert");
+	case nodebank_panel::BRUSH:
+		return STR_C("Brush");
+	case nodebank_panel::FILL:
+		return STR_C("Area fill");
+	case nodebank_panel::COPY:
+		return STR_C("Copy to bank");
+	case nodebank_panel::TRACK:
+		return STR_C("Tracks");
+	default:
+		return STR_C("Select");
+	}
+}
+
+// one window at the right for what is set: the tool in use at the top, what is selected under it
+void editor_ui::render_properties()
+{
+	if (false == m_propertiesopen)
+		return;
+	ImGui::SetNextWindowSize(ImVec2S(420, 640), ImGuiCond_FirstUseEver);
+	auto const current{mode()};
+	// a change of the tool brings the window forward, in case it shares its dock with another one
+	auto const shown{m_workspace != workspace::none ? 100 + static_cast<int>(m_workspace) : static_cast<int>(current)};
 	if (shown != m_toolmode)
 	{
 		m_toolmode = shown;
 		ImGui::SetNextWindowFocus();
 	}
-	if (ImGui::Begin((std::string(STR_C("Tool options")) + "###tooloptions").c_str(), &m_tooloptionsopen, ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoCollapse))
+	if (ImGui::Begin((std::string(STR_C("Properties")) + "###properties").c_str(), &m_propertiesopen, ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoCollapse))
 	{
-		char const *name{STR_C("Select")};
-		switch (current)
-		{
-		case nodebank_panel::ADD:
-			name = STR_C("Insert");
-			break;
-		case nodebank_panel::BRUSH:
-			name = STR_C("Brush");
-			break;
-		case nodebank_panel::FILL:
-			name = STR_C("Area fill");
-			break;
-		case nodebank_panel::COPY:
-			name = STR_C("Copy to bank");
-			break;
-		case nodebank_panel::TRACK:
-			name = STR_C("Tracks");
-			break;
-		default:
-			break;
-		}
-		if (active == workspace::roads)
-			name = STR_C("Roads");
-		else if (active == workspace::terrain)
-			name = STR_C("Terrain");
-		else if (active == workspace::events)
-			name = STR_C("Events");
-		else if (active == workspace::cables)
-			name = STR_C("Cables");
-		ImGui::SeparatorText(name);
-		if (active != workspace::none)
-		{
-			auto const &tools{m_workspacetools[static_cast<std::size_t>(active)]};
-			if (tools)
-				tools();
-		}
-		else if (current == nodebank_panel::TRACK)
-		{
-			if (m_tracktools)
-				m_tracktools();
-		}
-		else
-			render_mode_options(current);
-		if (ImGui::CollapsingHeader(STR_C("Gizmo")))
-		{
-			if (m_gizmooptions)
-				m_gizmooptions();
-		}
+		// the name of the tool changes, the section keeps its state by the part after ###
+		auto const tool{format(STR_C("Tool: %s"), tool_name()) + "###toolsection"};
+		if (ImGui::CollapsingHeader(tool.c_str(), ImGuiTreeNodeFlags_DefaultOpen))
+			render_tool_section();
+		if (ImGui::CollapsingHeader((std::string(STR_C("Selection")) + "###selectionsection").c_str(), ImGuiTreeNodeFlags_DefaultOpen))
+			render_selection_section();
 	}
 	ImGui::End();
 }
 
-void editor_ui::render_inspector()
+void editor_ui::render_tool_section()
 {
-	if (false == m_inspectoropen)
-		return;
-	ImGui::SetNextWindowSize(ImVec2S(420, 480), ImGuiCond_FirstUseEver);
-	if (ImGui::Begin((std::string(STR_C("Inspector")) + "###inspector").c_str(), &m_inspectoropen, ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoCollapse))
+	auto const current{mode()};
+	auto const active{m_workspace == workspace::terrain || m_workspace == workspace::events || m_workspace == workspace::cables || (m_workspace == workspace::roads && current != nodebank_panel::TRACK) ? m_workspace : workspace::none};
+	if (active != workspace::none)
 	{
-		if (mode() == nodebank_panel::TRACK)
-		{
-			// in the track mode the selection is a path
-			if (m_trackselection)
-				m_trackselection();
-			ImGui::End();
-			return;
-		}
-		if (auto const &selection{m_workspaceselection[static_cast<std::size_t>(m_workspace)]})
-		{
-			selection();
-			ImGui::End();
-			return;
-		}
-		// a model bent along the track isn't a node of the kind the properties show: its bending is what it has
-		if (m_bendactive && m_bendactive() && m_bendoptions)
-		{
-			ImGui::SeparatorText(STR_C("A model bent along the track"));
-			m_bendoptions();
-			ImGui::End();
-			return;
-		}
-		if (ImGui::CollapsingHeader(STR_C("Node properties"), ImGuiTreeNodeFlags_DefaultOpen))
-		{
-			ImGui::Indent();
-			m_itempropertiespanel.render_body();
-			ImGui::Unindent();
-		}
-		if (ImGui::CollapsingHeader(STR_C("Array")))
-		{
-			if (m_arrayoptions)
-				m_arrayoptions();
-		}
-		if (m_bendexpand)
-		{
-			ImGui::SetNextItemOpen(true);
-			m_bendexpand = false;
-		}
-		if (ImGui::CollapsingHeader(STR_C("Bend along the track")))
-		{
-			if (m_bendoptions)
-				m_bendoptions();
-		}
+		if (auto const &tools{m_workspacetools[static_cast<std::size_t>(active)]})
+			tools();
 	}
-	ImGui::End();
+	else if (current == nodebank_panel::TRACK)
+	{
+		if (m_tracktools)
+			m_tracktools();
+	}
+	else
+		render_mode_options(current);
+	if (ImGui::TreeNode(STR_C("Gizmo")))
+	{
+		if (m_gizmooptions)
+			m_gizmooptions();
+		ImGui::TreePop();
+	}
+}
+
+void editor_ui::render_selection_section()
+{
+	if (mode() == nodebank_panel::TRACK)
+	{
+		// in the track mode the selection is a path
+		if (m_trackselection)
+			m_trackselection();
+		return;
+	}
+	if (auto const &selection{m_workspaceselection[static_cast<std::size_t>(m_workspace)]})
+	{
+		selection();
+		return;
+	}
+	// a model bent along the track isn't a node of the kind the properties show: its bending is what it has
+	if (m_bendactive && m_bendactive() && m_bendoptions)
+	{
+		ImGui::SeparatorText(STR_C("A model bent along the track"));
+		m_bendoptions();
+		return;
+	}
+	if (ImGui::TreeNodeEx(STR_C("Node properties"), ImGuiTreeNodeFlags_DefaultOpen))
+	{
+		m_itempropertiespanel.render_body();
+		ImGui::TreePop();
+	}
+	if (ImGui::TreeNode(STR_C("Array")))
+	{
+		if (m_arrayoptions)
+			m_arrayoptions();
+		ImGui::TreePop();
+	}
+	if (m_bendexpand)
+	{
+		ImGui::SetNextItemOpen(true);
+		m_bendexpand = false;
+	}
+	if (ImGui::TreeNode(STR_C("Bend along the track")))
+	{
+		if (m_bendoptions)
+			m_bendoptions();
+		ImGui::TreePop();
+	}
 }
 
 void editor_ui::scene_rebuild()
@@ -1068,12 +1065,46 @@ void editor_ui::render_tools_menu()
 	m_toolsmenu();
 }
 
+// the tabs of the bottom drawer at the left of the status bar: a click shows the window under them or puts it away
+void editor_ui::render_bottom_tabs()
+{
+	struct tab
+	{
+		std::string label;
+		bool *open;
+		char const *window;
+	};
+	auto const &bank{m_nodebankpanel.stand_in_title()};
+	std::array<tab, 2> const tabs{tab{bank.empty() ? std::string{STR_C("Node bank")} : bank, &m_nodebankpanel.is_open, "###Node bank"},
+	                              tab{STR_C("Model sets"), &m_nodebankpanel.sets_open(), "###modelsets"}};
+	auto const padding{ImGui::GetStyle().FramePadding.x * 2.0f};
+	for (auto const &entry : tabs)
+	{
+		auto const width{ImGui::CalcTextSize(entry.label.c_str()).x + padding * 2.0f};
+		ImGui::PushID(entry.window);
+		if (ImGui::Selectable(entry.label.c_str(), *entry.open, ImGuiSelectableFlags_None, ImVec2(width, 0.0f)))
+		{
+			*entry.open = false == *entry.open;
+			if (*entry.open)
+				ImGui::SetWindowFocus(entry.window);
+		}
+		ImGui::PopID();
+		if (*entry.open)
+		{
+			// the tab of the open window underlined, as the chosen tool is
+			auto const low{ImGui::GetItemRectMin()};
+			auto const high{ImGui::GetItemRectMax()};
+			ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(low.x, high.y - 2.0f), high, ImGui::GetColorU32(ImGuiCol_CheckMark));
+		}
+	}
+	ImGui::SameLine(0.0f, ImGui::GetStyle().ItemSpacing.x * 2.0f);
+}
+
 // the windows of the editor and their layout, in the windows menu after the common ones (log, hierarchy, history, settings)
 void editor_ui::render_windows_menu()
 {
 	ImGui::Separator();
-	ImGui::MenuItem(STR_C("Tool options"), nullptr, &m_tooloptionsopen);
-	ImGui::MenuItem(STR_C("Inspector"), nullptr, &m_inspectoropen);
+	ImGui::MenuItem(STR_C("Properties"), nullptr, &m_propertiesopen);
 	ImGui::MenuItem(STR_C("Scene"), nullptr, &m_sceneopen);
 	ImGui::MenuItem(STR_C("Node bank"), nullptr, &m_nodebankpanel.is_open);
 	if (ImGui::MenuItem(STR_C("Model sets")))

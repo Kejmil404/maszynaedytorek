@@ -15684,3 +15684,12 @@ msgstr "Widok i kamera"
 
 msgid "and %zu more"
 msgstr "i jeszcze %zu"
+
+msgid "Properties"
+msgstr "Właściwości"
+
+msgid "Tool: %s"
+msgstr "Narzędzie: %s"
+
+msgid "Properties, Gizmo, Off"
+msgstr "Właściwości, Gizmo, Wył."

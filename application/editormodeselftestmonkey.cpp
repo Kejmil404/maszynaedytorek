@@ -55,7 +55,7 @@ editor_mode::selftest_result editor_mode::selftest_monkey(std::string const &com
 			ImVec2 low, high;
 		};
 		std::vector<area> panels;
-		for (auto const *name : {"##editortoolbar", "###tooloptions", "###inspector", "###profilestrip"})
+		for (auto const *name : {"##editortoolbar", "###properties", "###profilestrip"})
 			if (auto const *window{ImGui::FindWindowByName(name)}; window != nullptr && (window->Active || window->WasActive))
 				panels.push_back({window->Pos, ImVec2(window->Pos.x + window->Size.x, window->Pos.y + window->Size.y)});
 		auto const view_low{editor_ui::view_min()};

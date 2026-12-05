@@ -1143,7 +1143,8 @@ class editor_mode : public application_mode, private editor_track::observer, pri
 	// the tools of the field of work, in the order of the toolbar
 	void work_area_tools(std::vector<editor_tool_button> &Buttons);
 	// the tools of the field of work in the toolbar, as icons with their names
-	void render_toolbar_tools();
+	void render_tool_pill();
+	void render_pill_history(ImVec2 const &Position, float const Side, float const Gap);
 	// the wheel of the tools of the field of work, at the cursor: opened by ` (the key left of 1), a tool chosen by letting it go
 	// over one, or by a click after a short tap
 	struct tool_wheel
@@ -1185,7 +1186,6 @@ class editor_mode : public application_mode, private editor_track::observer, pri
 	std::array<char, 128> m_search_text{};
 	int m_search_index{0};
 	// what the row of the toolbar holds, written at its left end: the fields of work, the tools
-	static void render_toolbar_caption(char const *Text);
 	void render_viewport_gizmo();
 	void render_view_axes();
 	// the camera looking along an axis of the world (0: x, 1: y, 2: z) from its positive or negative side
@@ -1357,7 +1357,6 @@ class editor_mode : public application_mode, private editor_track::observer, pri
 	// how the top view draws the tracks: as a combo with the colour of the rails, or as items of a menu
 	void render_top_tracks_choice(bool const Combo);
 	// the tools of the field of work in the toolbar under the menu
-	void render_toolbar();
 	// an edit mode of the node bank as the field of work, from the toolbar or its key (1-5)
 	void choose_edit_mode(nodebank_panel::edit_mode const Mode);
 	// fields of work of the editor, in the row above the toolbar: the models around, the tracks, the roads, the terrain
@@ -1583,6 +1582,8 @@ class editor_mode : public application_mode, private editor_track::observer, pri
 	work_area current_work_area() const;
 	void choose_work_area(work_area const Area);
 	void render_workspaces();
+	// the icons of the drawer under the fields of work: the windows at the left, opened one at a time
+	void render_drawer_rail();
 	// the name of a field of work, as the column of them shows it
 	static char const *work_area_name(work_area Area);
 	// the tools of a field of work, the current one or another; their actions do what they do in the current one

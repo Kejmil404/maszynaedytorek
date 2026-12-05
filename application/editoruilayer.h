@@ -78,11 +78,6 @@ class editor_ui : public ui_layer
 	{
 		m_menuoptions = std::move(Renderer);
 	}
-	// draws the tools of the editor mode in the toolbar under the menu
-	void set_toolbar_options(std::function<void()> Renderer)
-	{
-		m_toolbaroptions = std::move(Renderer);
-	}
 	// draws the edit menu of the editor mode, next to the file menu
 	void set_edit_menu(std::function<void()> Renderer)
 	{
@@ -132,6 +127,10 @@ class editor_ui : public ui_layer
 		m_layerspanel.is_open = true;
 		m_layerspanel.focus = true;
 	}
+	// whether the windows of the drawer at the left are open, for the rail of the editor mode which opens them one at a time
+	bool &scene_open() { return m_sceneopen; }
+	bool &layers_open() { return m_layerspanel.is_open; }
+	bool &includes_open() { return m_includespanel.is_open; }
 	// part of the main window between the docked windows, where the 3d view is seen; for the overlays placed in it
 	static glm::vec2 view_min()
 	{
@@ -201,8 +200,11 @@ class editor_ui : public ui_layer
 	void render_refusal();
 	void render_mode_options(nodebank_panel::edit_mode const Mode);
 	// windows of the editor drawn by the user interface itself
-	void render_tool_options();
-	void render_inspector();
+	void render_properties();
+	void render_tool_section();
+	void render_selection_section();
+	char const *tool_name();
+	void render_bottom_tabs();
 	void render_scene();
 	void scene_rebuild();
 	void scene_row(std::size_t const Entry);
@@ -245,7 +247,6 @@ class editor_ui : public ui_layer
 	model_set_ref m_insertset;
 	std::function<void()> m_filloptions;
 	std::function<void()> m_menuoptions;
-	std::function<void()> m_toolbaroptions;
 	std::function<void()> m_workspacebar;
 	std::function<void()> m_editmenu;
 	std::function<void()> m_toolsmenu;
@@ -256,13 +257,12 @@ class editor_ui : public ui_layer
 	double m_statustime{-100.0};
 	int m_savequeued{0}; // the frame of a save asked for from a field being typed in
 	std::string m_autosave;
-	bool m_tooloptionsopen{true};
-	bool m_inspectoropen{true};
+	bool m_propertiesopen{true};
 	bool m_sceneopen{true};
 	std::function<void(scene::basic_node *, bool)> m_sceneselect;
 	std::function<void()> m_tracktools;
 	std::function<void()> m_trackselection;
-	int m_toolmode{-1}; // edit mode or field of work the tool options were drawn for the last time
+	int m_toolmode{-1}; // edit mode or field of work the properties were drawn for the last time
 	workspace m_workspace{workspace::none};
 	std::array<std::function<void()>, static_cast<std::size_t>(workspace::count_)> m_workspacetools;
 	std::array<std::function<void()>, static_cast<std::size_t>(workspace::count_)> m_workspaceselection;

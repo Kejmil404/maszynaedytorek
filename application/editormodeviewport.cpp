@@ -7,8 +7,8 @@ obtain one at
 http://mozilla.org/MPL/2.0/.
 */
 
-// over the 3d view: the tools of the field of work along its left edge, the modes of the gizmo at its top, the axes of the
-// world and the top view in its top right corner. the same tools in the toolbar under the menu, with their names
+// over the 3d view: the tools of the field of work in a pill at its top, the modes of the gizmo in a column at its top left, the
+// axes of the world and the top view in its top right corner
 
 #include "stdafx.h"
 #include "application/editormode.h"
@@ -118,6 +118,7 @@ void editor_mode::render_viewport_overlays()
 {
 	render_tool_wheel();
 	render_command_search();
+	render_tool_pill();
 	auto const width{editor_ui::view_max().x - editor_ui::view_min().x};
 	auto const height{editor_ui::view_max().y - editor_ui::view_min().y};
 	// a view squeezed between the docks has no room for them
@@ -305,148 +306,195 @@ void editor_mode::work_area_tools(std::vector<tool_button> &Buttons, work_area c
 	}
 }
 
-void editor_mode::render_toolbar_caption(char const *Text)
+namespace
 {
-	// the name of the field of work the tools are of, before them; as wide as the longest name, so the tools stay in place
-	auto const margin{std::round(ImGui::GetFontSize() * 0.75f)};
-	auto widest{0.0f};
-	for (auto const area : {work_area::surroundings, work_area::tracks, work_area::roads, work_area::terrain, work_area::events, work_area::cables})
-		widest = std::max(widest, ImGui::CalcTextSize(work_area_name(area)).x);
-	auto const width{widest + 2.0f * margin};
-	auto const position{ImGui::GetWindowPos()};
-	auto const height{ImGui::GetWindowHeight()};
-	auto *list{ImGui::GetWindowDrawList()};
-	auto const text{ImGui::CalcTextSize(Text)};
-	list->AddText(ImVec2(position.x + margin, std::round(position.y + (height - text.y) * 0.5f)), ImGui::GetColorU32(ImGuiCol_Text), Text);
-	list->AddLine(ImVec2(position.x + width, position.y + height * 0.2f), ImVec2(position.x + width, position.y + height * 0.8f), ImGui::GetColorU32(ImGuiCol_Separator));
-	ImGui::SetCursorScreenPos(position);
-	ImGui::Dummy(ImVec2(width + margin * 0.5f, height));
-	ImGui::SameLine(0.0f, 0.0f);
-}
 
-void editor_mode::render_toolbar_tools()
+// the names next to the icons of the tools if there's room for them; if there isn't, the name of the chosen tool only, or none
+enum class tool_names
 {
-	render_toolbar_caption(work_area_name(current_work_area()));
-	std::vector<tool_button> buttons;
-	buttons.reserve(24);
-	work_area_tools(buttons);
-	if (buttons.empty())
-		return;
+	all,
+	chosen,
+	none
+};
 
-	auto const s{scale()};
-	auto const iconside{editor_icons::size()};
-	auto const height{ImGui::GetWindowHeight()};
-	auto const margin{3.0f * s}; // over and under the buttons
-	auto const pad{7.0f * s}; // inside the button, at its ends
-	auto const spacing{5.0f * s}; // between the icon and the name
-	auto const gap{3.0f * s};
-	auto const groupgap{15.0f * s};
-	auto const buttonheight{height - 2.0f * margin};
-	auto const left{ImGui::GetCursorScreenPos().x};
-	auto const top{ImGui::GetWindowPos().y + margin};
-	// undo and redo at the right end of the row, the tools before them
-	auto const history_width{2.0f * buttonheight + gap};
-	auto const right{ImGui::GetWindowPos().x + ImGui::GetWindowWidth() - 4.0f * s - history_width - groupgap};
-	// the names next to the icons if there's room for them; if there isn't, the name of the chosen tool only, or none
-	enum class names
+// sizes of the buttons in the pill of the tools
+struct pill_metrics
+{
+	float s;
+	float iconside;
+	float buttonheight;
+	float pad; // inside the button, at its ends
+	float spacing; // between the icon and the name
+	float gap;
+	float groupgap;
+
+	bool named(tool_button const &Button, tool_names const Names) const
 	{
-		all,
-		chosen,
-		none
-	};
-	auto const named = [](tool_button const &Button, names const Names) {
-		return Button.picture == icon::count || Names == names::all || (Names == names::chosen && Button.chosen);
-	};
-	auto const width = [&](tool_button const &Button, names const Names) {
+		return Button.picture == icon::count || Names == tool_names::all || (Names == tool_names::chosen && Button.chosen);
+	}
+	float width(tool_button const &Button, tool_names const Names) const
+	{
 		if (false == named(Button, Names))
 			return std::max(buttonheight, iconside + pad);
 		auto result{2.0f * pad + ImGui::CalcTextSize(Button.label).x};
 		if (Button.picture != icon::count)
 			result += iconside + spacing;
 		return result;
-	};
-	auto const total = [&](names const Names) {
+	}
+	float total(std::vector<tool_button> const &Buttons, tool_names const Names) const
+	{
 		auto result{0.0f};
-		for (std::size_t index = 0; index < buttons.size(); ++index)
-			result += width(buttons[index], Names) + (index == 0 ? 0.0f : buttons[index].group ? groupgap : gap);
+		for (std::size_t index = 0; index < Buttons.size(); ++index)
+		{
+			result += width(Buttons[index], Names);
+			if (index > 0)
+				result += Buttons[index].group ? groupgap : gap;
+		}
 		return result;
-	};
-	auto shown{names::none};
-	for (auto const option : {names::all, names::chosen})
-		if (left + total(option) <= right)
+	}
+};
+
+// a tool in the pill: the chosen one stands out as the chosen field of work does, the others as buttons
+void pill_button(tool_button const &Button, ImVec2 const &Position, float const Width, pill_metrics const &Metrics, tool_names const Shown, int const Id)
+{
+	auto *list{ImGui::GetWindowDrawList()};
+	ImVec2 const size{Width, Metrics.buttonheight};
+	ImGui::SetCursorScreenPos(Position);
+	ImGui::PushID(Id);
+	auto const clicked{ImGui::InvisibleButton("##tool", size)};
+	ImGui::PopID();
+	auto const hovered{ImGui::IsItemHovered()};
+	auto const s{Metrics.s};
+	auto const rounding{5.0f * s};
+	ImVec2 const end{Position.x + size.x, Position.y + size.y};
+	if (Button.chosen)
+		list->AddRectFilled(Position, end, ImGui::GetColorU32(ImGuiCol_Header), rounding);
+	else if (hovered && Button.enabled)
+		list->AddRectFilled(Position, end, ImGui::GetColorU32(ImGuiCol_HeaderHovered), rounding);
+	auto const accent{Button.accent != 0 ? Button.accent : ImGui::GetColorU32(ImGuiCol_CheckMark)};
+	if (Button.chosen)
+		list->AddRectFilled(ImVec2(Position.x + rounding, end.y - 2.5f * s), ImVec2(end.x - rounding, end.y), accent, 1.5f * s);
+	else if (Button.accent != 0)
+		list->AddRectFilled(ImVec2(Position.x + rounding * 1.5f, end.y - 1.0f * s), ImVec2(end.x - rounding * 1.5f, end.y), (Button.accent & ~IM_COL32_A_MASK) | (IM_COL32(0, 0, 0, hovered ? 200 : 90) & IM_COL32_A_MASK));
+	auto color{ImGui::GetColorU32(ImGuiCol_TextDisabled)};
+	if (Button.enabled)
+		color = ImGui::GetColorU32(ImGuiCol_Text, Button.chosen || hovered ? 1.0f : 0.8f);
+	auto const center{Position.y + size.y * 0.5f};
+	if (Metrics.named(Button, Shown))
+	{
+		auto textx{Position.x + Metrics.pad};
+		if (Button.picture != icon::count)
+		{
+			editor_icons::draw(list, Button.picture, ImVec2(textx + Metrics.iconside * 0.5f, center), Button.chosen && Button.accent != 0 ? Button.accent : color);
+			textx += Metrics.iconside + Metrics.spacing;
+		}
+		list->AddText(ImVec2(textx, std::round(center - ImGui::GetFontSize() * 0.5f)), color, Button.label);
+	}
+	else
+		icon_or_letters(list, Button, ImVec2(Position.x + size.x * 0.5f, center), color);
+	if (hovered)
+		button_tooltip(Button);
+	if (clicked && Button.enabled && Button.action)
+		Button.action();
+}
+
+} // namespace
+
+// the tools of the field of work in a pill floating at the top of the 3d view: the name of the field, its tools, undo and redo
+void editor_mode::render_tool_pill()
+{
+	std::vector<tool_button> buttons;
+	buttons.reserve(24);
+	work_area_tools(buttons);
+	auto const s{scale()};
+	auto const height{std::max(ImGui::GetFrameHeight(), editor_icons::size() + 12.0f * s)};
+	auto const margin{4.0f * s}; // over and under the buttons
+	pill_metrics const metrics{s, editor_icons::size(), height - 2.0f * margin, 7.0f * s, 5.0f * s, 3.0f * s, 13.0f * s};
+	// the name of the field of work before the tools, as wide as the longest name, so the tools stay in place
+	auto const captionmargin{std::round(ImGui::GetFontSize() * 0.75f)};
+	auto widest{0.0f};
+	for (auto const area : {work_area::surroundings, work_area::tracks, work_area::roads, work_area::terrain, work_area::events, work_area::cables})
+		widest = std::max(widest, ImGui::CalcTextSize(work_area_name(area)).x);
+	auto const caption{widest + 2.0f * captionmargin};
+	auto const history{2.0f * metrics.buttonheight + metrics.gap};
+	auto const ends{6.0f * s};
+	auto const fixed{2.0f * ends + caption + history + metrics.groupgap};
+	// out of the way of the axes of the world in the top right corner, on both sides so that it stays in the middle
+	auto const viewwidth{editor_ui::view_max().x - editor_ui::view_min().x};
+	auto const room{viewwidth - 2.0f * (96.0f * s + 8.0f * s)};
+	auto shown{tool_names::none};
+	for (auto const option : {tool_names::all, tool_names::chosen})
+	{
+		if (fixed + metrics.total(buttons, option) <= room)
 		{
 			shown = option;
 			break;
 		}
-
-	auto *list{ImGui::GetWindowDrawList()};
-	auto const rounding{3.0f * s};
-	auto x{left};
-	for (std::size_t index = 0; index < buttons.size(); ++index)
-	{
-		auto const &button{buttons[index]};
-		if (index > 0)
-		{
-			x += button.group ? groupgap : gap;
-			if (button.group)
-				list->AddLine(ImVec2(std::round(x - groupgap * 0.5f), top + buttonheight * 0.15f), ImVec2(std::round(x - groupgap * 0.5f), top + buttonheight * 0.85f), ImGui::GetColorU32(ImGuiCol_Separator));
-		}
-		auto const size{ImVec2(width(button, shown), buttonheight)};
-		ImVec2 const position{x, top};
-		ImGui::SetCursorScreenPos(position);
-		ImGui::PushID(static_cast<int>(index));
-		auto const clicked{ImGui::InvisibleButton("##tool", size)};
-		ImGui::PopID();
-		auto const hovered{ImGui::IsItemHovered()};
-		ImVec2 const end{position.x + size.x, position.y + size.y};
-		// the chosen one stands out as the chosen field of work does, the others as buttons
-		auto const background{button.chosen ? ImGui::GetColorU32(ImGuiCol_Header) : hovered && button.enabled ? ImGui::GetColorU32(ImGuiCol_HeaderHovered) : ImGui::GetColorU32(ImGuiCol_FrameBg)};
-		list->AddRectFilled(position, end, background, rounding);
-		if (button.chosen)
-			list->AddRectFilled(ImVec2(position.x, end.y - (button.accent != 0 ? 3.0f : 2.0f) * s), end, button.accent != 0 ? button.accent : ImGui::GetColorU32(ImGuiCol_CheckMark), rounding, ImDrawFlags_RoundCornersBottom);
-		else if (button.accent != 0)
-			list->AddRectFilled(ImVec2(position.x + rounding, end.y - 1.0f * s), ImVec2(end.x - rounding, end.y), (button.accent & ~IM_COL32_A_MASK) | (IM_COL32(0, 0, 0, hovered ? 200 : 90) & IM_COL32_A_MASK));
-		auto const color{button.enabled ? ImGui::GetColorU32(ImGuiCol_Text, button.chosen || hovered ? 1.0f : 0.85f) : ImGui::GetColorU32(ImGuiCol_TextDisabled)};
-		auto const center{position.y + size.y * 0.5f};
-		if (named(button, shown))
-		{
-			auto textx{position.x + pad};
-			if (button.picture != icon::count)
-			{
-				editor_icons::draw(list, button.picture, ImVec2(textx + iconside * 0.5f, center), button.chosen && button.accent != 0 ? button.accent : color);
-				textx += iconside + spacing;
-			}
-			list->AddText(ImVec2(textx, std::round(center - ImGui::GetFontSize() * 0.5f)), color, button.label);
-		}
-		else
-			icon_or_letters(list, button, ImVec2(position.x + size.x * 0.5f, center), color);
-		if (hovered)
-			button_tooltip(button);
-		if (clicked && button.enabled && button.action)
-			button.action();
-		x = end.x;
 	}
+	auto const width{fixed + metrics.total(buttons, shown)};
+	ImVec2 const origin{std::round((editor_ui::view_min().x + editor_ui::view_max().x - width) * 0.5f), editor_ui::view_min().y + 8.0f * s};
+	if (begin_overlay("##editortoolbar", origin, ImVec2(width, height)))
+	{
+		auto *list{ImGui::GetWindowDrawList()};
+		ImVec2 const end{origin.x + width, origin.y + height};
+		auto const rounding{9.0f * s};
+		auto background{ImGui::GetStyleColorVec4(ImGuiCol_MenuBarBg)};
+		background.w = 0.96f;
+		list->AddRectFilled(origin, end, ImGui::GetColorU32(background), rounding);
+		list->AddRect(origin, end, ImGui::GetColorU32(ImGuiCol_Border), rounding, 0, 1.0f);
+		auto const name{work_area_name(current_work_area())};
+		auto const text{ImGui::CalcTextSize(name)};
+		list->AddText(ImVec2(origin.x + ends + captionmargin, std::round(origin.y + (height - text.y) * 0.5f)), ImGui::GetColorU32(ImGuiCol_Text), name);
+		auto const separator = [list, &origin, height](float const X) {
+			list->AddLine(ImVec2(std::round(X), origin.y + height * 0.22f), ImVec2(std::round(X), origin.y + height * 0.78f), ImGui::GetColorU32(ImGuiCol_Separator));
+		};
+		separator(origin.x + ends + caption);
+		auto x{origin.x + ends + caption + metrics.groupgap * 0.5f};
+		auto const top{origin.y + margin};
+		for (std::size_t index = 0; index < buttons.size(); ++index)
+		{
+			auto const &button{buttons[index]};
+			if (index > 0)
+			{
+				x += button.group ? metrics.groupgap : metrics.gap;
+				if (button.group)
+					separator(x - metrics.groupgap * 0.5f);
+			}
+			auto const size{metrics.width(button, shown)};
+			pill_button(button, ImVec2(x, top), size, metrics, shown, static_cast<int>(index));
+			x += size;
+		}
+		separator(end.x - ends - history - metrics.groupgap * 0.5f);
+		render_pill_history(ImVec2(end.x - ends - history, top), metrics.buttonheight, metrics.gap);
+	}
+	ImGui::End();
+}
 
-	// undo and redo, as Ctrl+Z and Ctrl+Y: not in the middle of a drag, it would go on from the state which was undone
+// undo and redo, as Ctrl+Z and Ctrl+Y: not in the middle of a drag, it would go on from the state which was undone
+void editor_mode::render_pill_history(ImVec2 const &Position, float const Side, float const Gap)
+{
+	auto const s{scale()};
+	auto *list{ImGui::GetWindowDrawList()};
+	auto const rounding{5.0f * s};
 	auto const dragging{m_track_gizmo_using || m_track_set_using || m_straights.dragging || m_extend.active || m_switch.placing || m_point_drag.active || m_handle_drag.active};
-	auto const history_left{ImGui::GetWindowPos().x + ImGui::GetWindowWidth() - 4.0f * s - history_width};
 	for (int index = 0; index < 2; ++index)
 	{
 		auto const redo{index == 1};
 		auto const steps{redo ? g_redo.size() : m_history.size()};
 		auto const enabled{steps > 0 && false == dragging && false == m_history_busy};
-		ImVec2 const position{history_left + index * (buttonheight + gap), top};
-		ImVec2 const end{position.x + buttonheight, position.y + buttonheight};
+		ImVec2 const position{Position.x + static_cast<float>(index) * (Side + Gap), Position.y};
+		ImVec2 const end{position.x + Side, position.y + Side};
 		ImGui::SetCursorScreenPos(position);
 		ImGui::PushID(redo ? "##redo" : "##undo");
-		auto const clicked{ImGui::InvisibleButton("##history", ImVec2(buttonheight, buttonheight))};
+		auto const clicked{ImGui::InvisibleButton("##history", ImVec2(Side, Side))};
 		ImGui::PopID();
 		auto const hovered{ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)};
-		list->AddRectFilled(position, end, hovered && enabled ? ImGui::GetColorU32(ImGuiCol_HeaderHovered) : ImGui::GetColorU32(ImGuiCol_FrameBg), rounding);
-		auto const colour{enabled ? ImGui::GetColorU32(ImGuiCol_Text, hovered ? 1.0f : 0.85f) : ImGui::GetColorU32(ImGuiCol_TextDisabled, 0.6f)};
+		if (hovered && enabled)
+			list->AddRectFilled(position, end, ImGui::GetColorU32(ImGuiCol_HeaderHovered), rounding);
+		auto const colour{enabled ? ImGui::GetColorU32(ImGuiCol_Text, hovered ? 1.0f : 0.8f) : ImGui::GetColorU32(ImGuiCol_TextDisabled, 0.6f)};
 		// a hook of an arrow: back to the left for undo, on to the right for redo
-		auto const centre{ImVec2(position.x + buttonheight * 0.5f, position.y + buttonheight * 0.5f)};
-		auto const r{buttonheight * 0.22f};
+		auto const centre{ImVec2(position.x + Side * 0.5f, position.y + Side * 0.5f)};
+		auto const r{Side * 0.22f};
 		auto const direction{redo ? -1.0f : 1.0f};
 		ImVec2 const from{centre.x + direction * r, centre.y + r * 0.9f};
 		ImVec2 const to{centre.x - direction * r * 0.2f, centre.y - r * 0.55f};
@@ -492,26 +540,36 @@ void editor_mode::render_viewport_gizmo()
 	if (false == tracks)
 		buttons.push_back({icon::magnet, STR_C("Snap to objects"), nullptr, STR_C("While moved with the gizmo the model is drawn to the other models; Alt held: not"), on && m_snap_objects,
 		                   [this]() { m_snap_objects = !m_snap_objects; }, false, on && m_gizmo_op == gizmo_operation::translate});
-	// in a row at the top, in the middle
+	// in a column at the top left, under it nothing else of the overlays
 	auto const side{button_side()};
 	auto const gap{2.0f * scale()};
 	auto const groupgap{8.0f * scale()};
 	auto const margin{8.0f * scale()};
 	auto const pad{3.0f * scale()};
-	float width{0.0f};
+	float height{0.0f};
 	for (auto const &button : buttons)
-		width += side + (&button == &buttons.front() ? 0.0f : button.group ? groupgap : gap);
-	ImVec2 const origin{std::round((editor_ui::view_min().x + editor_ui::view_max().x - width) * 0.5f), editor_ui::view_min().y + margin};
-	if (begin_overlay("##viewportgizmo", ImVec2(origin.x - pad, origin.y - pad), ImVec2(width + 2.0f * pad, side + 2.0f * pad)))
 	{
-		ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(origin.x - pad, origin.y - pad), ImVec2(origin.x + width + pad, origin.y + side + pad), IM_COL32(16, 18, 21, 140), 6.0f * scale());
-		auto x{origin.x};
+		height += side;
+		if (&button != &buttons.front())
+			height += button.group ? groupgap : gap;
+	}
+	ImVec2 const origin{editor_ui::view_min().x + margin + pad, editor_ui::view_min().y + margin + pad};
+	if (begin_overlay("##viewportgizmo", ImVec2(origin.x - pad, origin.y - pad), ImVec2(side + 2.0f * pad, height + 2.0f * pad)))
+	{
+		auto *list{ImGui::GetWindowDrawList()};
+		auto background{ImGui::GetStyleColorVec4(ImGuiCol_MenuBarBg)};
+		background.w = 0.9f;
+		ImVec2 const low{origin.x - pad, origin.y - pad};
+		ImVec2 const high{origin.x + side + pad, origin.y + height + pad};
+		list->AddRectFilled(low, high, ImGui::GetColorU32(background), 8.0f * scale());
+		list->AddRect(low, high, ImGui::GetColorU32(ImGuiCol_Border), 8.0f * scale(), 0, 1.0f);
+		auto y{origin.y};
 		for (std::size_t index = 0; index < buttons.size(); ++index)
 		{
 			if (buttons[index].group)
-				x += groupgap - gap;
-			icon_button(buttons[index], ImVec2(x, origin.y), static_cast<int>(index));
-			x += side + gap;
+				y += groupgap - gap;
+			icon_button(buttons[index], ImVec2(origin.x, y), static_cast<int>(index));
+			y += side + gap;
 		}
 	}
 	ImGui::End();

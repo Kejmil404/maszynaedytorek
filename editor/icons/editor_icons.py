@@ -457,12 +457,63 @@ def cable(d):
     arc(d, 32, -6, 34, 45, 135, W - 4)
 
 
+def panel_scene(d):
+    # a tree of the nodes: a root and the branches indented under it
+    rect(d, 6, 8, 22, 20, radius=3)
+    line(d, [(14, 20), (14, 48), (28, 48)], W - 6)
+    line(d, [(14, 32), (28, 32)], W - 6)
+    rect(d, 30, 26, 58, 38, radius=3)
+    rect(d, 30, 42, 58, 54, radius=3)
+
+
+def panel_layers(d):
+    # sheets laid one over another
+    poly(d, [(32, 8), (58, 22), (32, 36), (6, 22)])
+    line(d, [(8, 32), (32, 45), (56, 32)], W - 4)
+    line(d, [(8, 43), (32, 56), (56, 43)], W - 4)
+
+
+def panel_includes(d):
+    # a box of parts taken in from other files
+    poly(d, [(32, 6), (56, 18), (32, 30), (8, 18)], outline=True, width=W - 6)
+    line(d, [(8, 18), (8, 44), (32, 58), (56, 44), (56, 18)], W - 6)
+    line(d, [(32, 30), (32, 58)], W - 6)
+
+
+def panel_history(d):
+    # a clock with an arrow going back around it
+    arc(d, 32, 34, 22, 200, 520, W - 4)
+    arrowhead(d, 12, 24, 250, 14)
+    line(d, [(32, 22), (32, 35), (42, 41)], W - 4)
+
+
+def panel_weather(d):
+    # the sun behind a cloud
+    circle(d, 22, 22, 10)
+    for k in range(6):
+        a = math.radians(150 + k * 45)
+        line(d, [(22 + math.cos(a) * 15, 22 + math.sin(a) * 15), (22 + math.cos(a) * 20, 22 + math.sin(a) * 20)], W - 8)
+    circle(d, 30, 44, 10)
+    circle(d, 44, 38, 13)
+    rect(d, 20, 42, 58, 54, radius=6)
+
+
+def panel_settings(d):
+    # a cog wheel
+    for k in range(8):
+        a = math.radians(k * 45)
+        c, s_ = math.cos(a), math.sin(a)
+        poly(d, [(32 + c * 18 - s_ * 5, 32 + s_ * 18 + c * 5), (32 + c * 27 - s_ * 4, 32 + s_ * 27 + c * 4),
+                 (32 + c * 27 + s_ * 4, 32 + s_ * 27 - c * 4), (32 + c * 18 + s_ * 5, 32 + s_ * 18 - c * 5)])
+    circle(d, 32, 32, 20)
+
+
 ICONS = [select, insert, brush, area_fill, copy_to_bank, translate, rotate, scale,
          local_space, ortho, perspective, sculpt, smooth, chunks, orthophoto, road,
          place, lanes, lay_track, switch, straight, curve, signal, objects,
          vehicle, profile, speed, joints, infra, gauge, turntable, parallel, station, kilometrage, more, work_surroundings,
          work_tracks, work_roads, work_terrain, station_signals, line_block, magnet, work_events, sound, eraser,
-         work_cables, cable]
+         work_cables, cable, panel_scene, panel_layers, panel_includes, panel_history, panel_weather, panel_settings]
 
 
 def cutouts(name, d):
@@ -489,6 +540,8 @@ def cutouts(name, d):
         # the door and the gap between the crowns of the tree
         rect(d, 46, 46, 52, 60)
         line(d, [(9, 31), (27, 31)], 8)
+    elif name == "panel_settings":
+        circle(d, 32, 32, 8)
     elif name == "work_roads":
         # the windows, and the gaps around the wheels
         poly(d, [(25, 22), (31, 22), (31, 30), (19, 30)])
